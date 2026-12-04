@@ -750,20 +750,95 @@ body.is-opona .legal-footer {
   align-items: center;
 }
 
-.visual-slot-582 {
-  position: relative;
+/* Full-bleed plátno pro vizualizace v Sekci 3 a 5 */
+.viz-stage-bg {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  max-width: 582px;
-  margin-left: auto;
-  overflow: visible;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 92%, transparent 100%);
 }
 
-.visual-slot-780 {
-  position: relative;
+.viz-stage-bg canvas.viz {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.viz-foreground {
+  position: relative;
+  z-index: 1;
+}
+
+/* Svislé rozložení Sekce 3 (H2 -> Vizualizace -> Citát) a Sekce 5 (Vizualizace -> H2 -> Karty) */
+.stack-flow-pain {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(20px, 3.2dvh, 40px);
+  width: 100%;
+}
+
+.stack-flow-level {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(20px, 3dvh, 36px);
+  width: 100%;
+}
+
+.viz-band {
+  width: 100%;
+  pointer-events: none;
+}
+
+.viz-band--pain {
   max-width: 780px;
-  margin-left: auto;
-  overflow: visible;
+  height: clamp(195px, 28dvh, 300px);
+  margin: 0 auto;
+}
+
+.viz-band--level {
+  max-width: 100%;
+  height: clamp(155px, 22dvh, 240px);
+}
+
+/* Carousel citátů — vycentrovaný na střed, na desktopu 1 řádek bez poskakování */
+.quote-carousel-wrap {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.quote-controls-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.quote-copy {
+  margin: 0;
+  font-family: var(--font-body);
+  font-weight: 300;
+  font-size: clamp(17px, 1.25vw, 22px);
+  line-height: 1.3;
+  letter-spacing: 0.64px;
+  color: var(--color-grey-l);
+  text-align: center;
+  white-space: nowrap;
+  transition: opacity 0.15s ease-in-out;
 }
 
 .viz-box-flow {
@@ -797,14 +872,6 @@ canvas.viz {
   gap: 24px;
 }
 
-.quote-controls-row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-}
-
 .quote-arrow-btn {
   padding: 4px;
   background: transparent;
@@ -832,19 +899,6 @@ canvas.viz {
   width: 100%;
   height: 100%;
   display: block;
-}
-
-.quote-copy {
-  margin: 0;
-  font-family: var(--font-body);
-  font-weight: 300;
-  font-size: clamp(18px, 1.3vw, 24px);
-  line-height: 1.25;
-  letter-spacing: 0.96px;
-  color: var(--color-grey-l);
-  text-align: center;
-  max-width: 66ch;
-  transition: opacity 0.15s ease-in-out;
 }
 
 .quote-pagination {
@@ -1599,22 +1653,34 @@ canvas.viz {
     gap: 24px;
   }
 
-  .visual-slot-582 {
-    max-width: 100%;
-    margin-left: 0;
-    min-height: 250px;
-  }
+  .section-h2--pain br {
+      display: none;
+    }
 
-  .visual-slot-780 {
-    max-width: 100%;
-    margin-left: 0;
-    min-height: 200px;
-  }
+    .viz-band--pain {
+        max-width: 100%;
+        height: 230px;
+    }
 
-  .quote-carousel-wrap {
-    margin-left: 0;
-    max-width: 100%;
-  }
+    .viz-band--level {
+        height: 180px;
+    }
+
+    .quote-carousel-wrap {
+        max-width: 100%;
+    }
+
+    .quote-controls-row {
+        min-height: 4.2em;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .quote-copy {
+        white-space: normal;
+        font-size: clamp(16px, 4.2vw, 20px);
+        letter-spacing: 0.32px;
+    }
 
   .pain-trigger {
     padding: 18px 20px;

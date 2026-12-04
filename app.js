@@ -583,547 +583,587 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
   /* ------------------------------------------------------------------------
-      6. FLOW & PCD CANVAS VISUALIZATIONS (FULL-BLEED, RETINA SHARP)
-      ------------------------------------------------------------------------ */
-  (function initComVisualizations() {
-    const RED = '223,23,23';     // --accent (#DF1717)
-    const RED_L = '246,86,86';   // --accent-l (#F65656)
-    const CREAM = '235,231,224'; // --color-grey-l (#EBE7E0)
-    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+       6. FLOW & PCD CANVAS VISUALIZATIONS (STACKED FULL-BLEED, RETINA SHARP)
+       ------------------------------------------------------------------------ */
+    (function initComVisualizations() {
+      const RED = '223,23,23';     // --accent (#DF1717)
+      const RED_L = '246,86,86';   // --accent-l (#F65656)
+      const CREAM = '235,231,224'; // --color-grey-l (#EBE7E0)
+      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    function rng(seed) {
-      let s = seed >>> 0;
-      return function () {
-        s = (s * 1664525 + 1013904223) >>> 0;
-        return s / 4294967296;
-      };
-    }
+      function rng(seed) {
+        let s = seed >>> 0;
+        return function () {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          return s / 4294967296;
+        };
+      }
 
-    function glow(cx, x, y, r, rgb, a) {
-      if (!Number.isFinite(r) || r <= 0) return;
-      const g = cx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')');
-      g.addColorStop(1, 'rgba(' + rgb + ',0)');
-      cx.fillStyle = g;
-      cx.beginPath();
-      cx.arc(x, y, r, 0, 6.283);
-      cx.fill();
-    }
+      function glow(cx, x, y, r, rgb, a) {
+        if (!Number.isFinite(r) || r <= 0) return;
+        const g = cx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')');
+        g.addColorStop(1, 'rgba(' + rgb + ',0)');
+        cx.fillStyle = g;
+        cx.beginPath();
+        cx.arc(x, y, r, 0, 6.283);
+        cx.fill();
+      }
 
-    function flowPrep(W, H, cv) {
-      const mode = (cv && cv.dataset.case) || 'free';
-      const zoneType = (cv && cv.dataset.zone) || 'right';
-      const isDesktop = window.innerWidth > 960;
-      const R = rng(23);
+      function flowPrep(W, H, cv) {
+        const mode = (cv && cv.dataset.case) || 'free';
+        const zoneType = (cv && cv.dataset.zone) || 'pain';
+        const isDesktop = window.innerWidth > 960;
+        const R = rng(23);
 
-      const section = cv && cv.closest('.lp-section');
-      const slot = section && section.querySelector(
-        zoneType === 'right-wide' ? '.visual-slot-780' : '.visual-slot-582'
-      );
+        const section = cv && cv.closest('.lp-section');
+        const band = section && section.querySelector('.viz-band');
 
-      let z;
-      if (slot && cv) {
-        const cvRect = cv.getBoundingClientRect();
-        const slRect = slot.getBoundingClientRect();
-        if (slRect.width > 20 && cvRect.width > 20) {
-          const x0 = slRect.left - cvRect.left;
-          const y0 = slRect.top - cvRect.top;
-          const w = Math.max(160, slRect.width);
-          const h = Math.max(160, slRect.height);
+        let z;
+        if (band && cv) {
+          const cvRect = cv.getBoundingClientRect();
+          const bRect = band.getBoundingClientRect();
+          if (bRect.width > 20 && cvRect.width > 20) {
+            const x0 = bRect.left - cvRect.left;
+            const y0 = bRect.top - cvRect.top;
+            const w = Math.max(160, bRect.width);
+            const h = Math.max(140, bRect.height);
+            z = { x0, y0, x1: x0 + w, y1: y0 + h, w, h };
+          }
+        }
+
+        if (!z) {
+          const w = isDesktop ? Math.min(780, W * 0.56) : Math.max(160, W - 40);
+          const h = isDesktop ? 250 : 210;
+          const x0 = (W - w) * 0.5;
+          const y0 = (H - h) * 0.5;
           z = { x0, y0, x1: x0 + w, y1: y0 + h, w, h };
         }
-      }
 
-      if (!z) {
-        const padX = isDesktop ? Math.max(48, W * 0.08) : 20;
-        const w = isDesktop ? W * 0.42 : Math.max(160, W - padX * 2);
-        const h = isDesktop ? H * 0.42 : 240;
-        const x1 = W - padX;
-        const x0 = x1 - w;
-        const y0 = (H - h) * 0.42;
-        z = { x0, y0, x1, y1: y0 + h, w, h };
-      }
+        // Velkorysé měřítko uzlů, záře a částic jako v původním návrhu
+        const refW = zoneType === 'level' ? 760 : 560;
+        const sc = isDesktop
+          ? Math.max(0.9, Math.min(1.32, z.w / refW))
+          : Math.max(0.72, Math.min(1.0, z.w / 420));
 
-      const sc = Math.max(0.74, Math.min(1.25, Math.min(z.w, z.h) / 340));
-
-      // Horizontální tok zleva doprava na desktopu i mobilu
-      function P(u, v) {
-        const uPad = isDesktop ? 0.06 : 0.04;
-        const uSpan = isDesktop ? 0.88 : 0.92;
-        return [
-          z.x0 + z.w * (uPad + u * uSpan),
-          z.y0 + z.h * (0.12 + v * 0.72)
-        ];
-      }
-
-      const N = {
-        M: [0.04, 0.5],
-        R: [0.28, 0.5],
-        V0: [0.54, 0.16],
-        V1: [0.54, 0.5],
-        V2: [0.54, 0.84]
-      };
-      const tv = [0.04, 0.22, 0.4, 0.6, 0.78, 0.96];
-      tv.forEach((v, i) => {
-        N['T' + i] = [0.84, v];
-      });
-
-      const E = [];
-      const EI = {};
-
-      function edge(a, b) {
-        const A = N[a], B = N[b], um = (A[0] + B[0]) / 2, pts = [];
-        let len = 0;
-        for (let i = 0; i <= 24; i++) {
-          const s = i / 24, m = 1 - s;
-          const u = m * m * m * A[0] + 3 * m * m * s * um + 3 * m * s * s * um + s * s * s * B[0];
-          const v = m * m * m * A[1] + 3 * m * m * s * A[1] + 3 * m * s * s * B[1] + s * s * s * B[1];
-          const p = P(u, v);
-          if (i) len += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
-          pts.push(p);
+        function P(u, v) {
+          if (zoneType === 'level') {
+            const uPad = isDesktop ? 0.01 : 0.04;
+            const uSpan = isDesktop ? 0.84 : 0.90;
+            return [
+              z.x0 + z.w * (uPad + u * uSpan),
+              z.y0 + z.h * (0.06 + v * 0.88)
+            ];
+          }
+          const uPad = isDesktop ? 0.04 : 0.04;
+          const uSpan = isDesktop ? 0.92 : 0.90;
+          return [
+            z.x0 + z.w * (uPad + u * uSpan),
+            z.y0 + z.h * (0.08 + v * 0.78)
+          ];
         }
-        EI[a + '-' + b] = E.length;
-        E.push({ a, b, pts, len });
-      }
 
-      edge('M', 'R');
-      ['V0', 'V1', 'V2'].forEach((v) => edge('R', v));
-      const VT = { V0: [0, 1, 2], V1: [2, 3], V2: [3, 4, 5] };
-      Object.keys(VT).forEach((v) => VT[v].forEach((t) => edge(v, 'T' + t)));
+        const N = {
+          M: [0.04, 0.5],
+          R: [0.28, 0.5],
+          V0: [0.54, 0.16],
+          V1: [0.54, 0.5],
+          V2: [0.54, 0.84]
+        };
+        const tv = [0.04, 0.22, 0.4, 0.6, 0.78, 0.96];
+        tv.forEach((v, i) => {
+          N['T' + i] = [0.84, v];
+        });
 
-      const mPos = P(N.M[0], N.M[1]);
-      const leadIn = [[0, mPos[1]], mPos];
-      const leadOuts = tv.map((v) => {
-        const tPos = P(0.84, v);
-        return [tPos, [W, tPos[1]]];
-      });
+        const E = [];
+        const EI = {};
 
-      function at(e, s) {
-        const f = Math.max(0, Math.min(0.9999, s)) * 24;
-        const i = Math.floor(f), k = f - i, a = e.pts[i], b = e.pts[i + 1];
-        return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-      }
-
-      const st = {
-        nl: !!(cv && cv.dataset.labels === '0'),
-        mode, sc, z, P, N, E, EI, at, R,
-        leadIn, leadOuts,
-        ps: [], clotS: 0.62, stallS: 0.6, clk: 0, last: null,
-        speed: Math.max(z.w, z.h) / 5000
-      };
-      st.good = [EI['M-R'], EI['R-V1'], EI['V1-T3']];
-
-      function route() {
-        const v = ['V0', 'V1', 'V2'][Math.floor(R() * 3)];
-        const ts = VT[v];
-        const t = ts[Math.floor(R() * ts.length)];
-        return [EI['M-R'], EI['R-' + v], EI[v + '-T' + t]];
-      }
-
-      st.newHot = function (h) {
-        let c;
-        do { c = Math.floor(R() * E.length); } while (st.good.indexOf(c) > -1);
-        h.e = c; h.s = 0.3 + R() * 0.4; h.age = 0; h.life = 2200 + R() * 2600;
-        return h;
-      };
-      st.bursts = [];
-      st.hot = mode === 'fog' ? [0, 1, 2].map(() => { const h = st.newHot({}); h.age = R() * h.life; return h; }) : [];
-      st.spawn = function (p, warm) {
-        p.good = mode === 'fog' && R() < 0.34;
-        p.r = p.good ? st.good.slice() : route();
-        p.k = 0; p.s = warm ? R() : 0; p.sp = 0.7 + R() * 0.6; p.q = R(); p.st = 'go'; p.life = 0;
-        p.pass = mode === 'clot' ? R() < 0.18 : mode === 'loop' ? R() < 0.2 : mode === 'one' ? R() < 0.12 : mode === 'scatter' ? R() < 0.14 : mode === 'stall' ? R() < 0.1 : mode === 'astray' ? R() < 0.12 : true;
-        p.derail = mode === 'fog' && !p.good && R() < 0.75;
-        p.dk = 1 + Math.floor(R() * 2);
-        p.ds = 0.15 + R() * 0.7;
-        if (warm) p.k = Math.floor(R() * 3);
-      };
-
-      for (let j = 0; j < 150; j++) { const p = {}; st.spawn(p, true); st.ps.push(p); }
-      for (let w = 0; w < 260; w++) flowStep(st, 33);
-      return st;
-    }
-
-    function flowStep(st, dt) {
-      st.clk += dt;
-      const R = st.R, E = st.E, m = st.mode;
-      st.hot.forEach((h) => { h.age += dt; if (h.age > h.life) st.newHot(h); });
-      st.bursts.forEach((b) => { b.age += dt; });
-      st.bursts = st.bursts.filter((b) => b.age < b.life);
-
-      st.ps.forEach((p) => {
-        if (p.st === 'off') {
-          p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.992; p.vy = p.vy * 0.992 + (p.g || 0) * dt; p.life -= dt;
-          if (p.life < 0) st.spawn(p);
-          return;
+        function edge(a, b) {
+          const A = N[a], B = N[b], um = (A[0] + B[0]) / 2, pts = [];
+          let len = 0;
+          for (let i = 0; i <= 24; i++) {
+            const s = i / 24, m = 1 - s;
+            const u = m * m * m * A[0] + 3 * m * m * s * um + 3 * m * s * s * um + s * s * s * B[0];
+            const v = m * m * m * A[1] + 3 * m * m * s * A[1] + 3 * m * s * s * B[1] + s * s * s * B[1];
+            const p = P(u, v);
+            if (i) len += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
+            pts.push(p);
+          }
+          EI[a + '-' + b] = E.length;
+          E.push({ a, b, pts, len });
         }
-        if (p.st === 'stuck' || p.st === 'orbit') {
-          p.life -= dt;
-          if (p.st === 'orbit') p.ang += dt * 0.0024 * p.sp;
-          if (p.life < 0) {
-            if (m === 'one' && p.st === 'orbit' && R() < 0.42) {
-              const c = st.P(st.N.R[0], st.N.R[1]), rr = (16 + p.q * 38) * st.sc;
-              const x = c[0] + Math.cos(p.ang) * rr, y = c[1] + Math.sin(p.ang) * rr * 0.8;
-              const ox = Math.cos(p.ang), oy = Math.sin(p.ang);
-              p.st = 'off'; p.x = x; p.y = y;
-              if (R() < 0.5) {
-                p.vx = ox * st.speed * 0.5; p.vy = oy * st.speed * 0.3 - st.speed * 0.2; p.g = st.speed * 0.0016; p.life = p.L0 = 1400 + R() * 900;
-              } else {
-                st.bursts.push({ x, y, age: 0, life: 650 });
-                p.vx = ox * st.speed * 1.6; p.vy = oy * st.speed * 1.6; p.g = 0; p.life = p.L0 = 320 + R() * 220;
+
+        edge('M', 'R');
+        ['V0', 'V1', 'V2'].forEach((v) => edge('R', v));
+        const VT = { V0: [0, 1, 2], V1: [2, 3], V2: [3, 4, 5] };
+        Object.keys(VT).forEach((v) => VT[v].forEach((t) => edge(v, 'T' + t)));
+
+        const mPos = P(N.M[0], N.M[1]);
+        const leadIn = [[0, mPos[1]], mPos];
+        const leadOuts = tv.map((v) => {
+          const tPos = P(0.84, v);
+          return [tPos, [W, tPos[1]]];
+        });
+
+        function at(e, s) {
+          const f = Math.max(0, Math.min(0.9999, s)) * 24;
+          const i = Math.floor(f), k = f - i, a = e.pts[i], b = e.pts[i + 1];
+          return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+        }
+
+        const st = {
+          nl: !!(cv && cv.dataset.labels === '0'),
+          mode, sc, z, W, H, P, N, E, EI, at, R,
+          leadIn, leadOuts,
+          ps: [], clotS: 0.62, stallS: 0.6, clk: 0, last: null,
+          speed: Math.max(320, z.w) / 4800
+        };
+        st.good = [EI['M-R'], EI['R-V1'], EI['V1-T3']];
+
+        function route() {
+          const v = ['V0', 'V1', 'V2'][Math.floor(R() * 3)];
+          const ts = VT[v];
+          const t = ts[Math.floor(R() * ts.length)];
+          return [EI['M-R'], EI['R-' + v], EI[v + '-T' + t]];
+        }
+
+        st.newHot = function (h) {
+          let c;
+          do { c = Math.floor(R() * E.length); } while (st.good.indexOf(c) > -1);
+          h.e = c; h.s = 0.3 + R() * 0.4; h.age = 0; h.life = 2200 + R() * 2600;
+          return h;
+        };
+        st.bursts = [];
+        st.hot = mode === 'fog' ? [0, 1, 2].map(() => { const h = st.newHot({}); h.age = R() * h.life; return h; }) : [];
+        st.spawn = function (p, warm) {
+          p.good = mode === 'fog' && R() < 0.34;
+          p.r = p.good ? st.good.slice() : route();
+          p.k = 0; p.s = warm ? R() : 0; p.sp = 0.7 + R() * 0.6; p.q = R(); p.st = 'go'; p.life = 0; p.exit = false;
+          p.pass = mode === 'clot' ? R() < 0.18 : mode === 'loop' ? R() < 0.2 : mode === 'one' ? R() < 0.12 : mode === 'scatter' ? R() < 0.14 : mode === 'stall' ? R() < 0.1 : mode === 'astray' ? R() < 0.12 : true;
+          p.derail = mode === 'fog' && !p.good && R() < 0.75;
+          p.dk = 1 + Math.floor(R() * 2);
+          p.ds = 0.15 + R() * 0.7;
+          if (warm) p.k = Math.floor(R() * 3);
+        };
+
+        for (let j = 0; j < 160; j++) { const p = {}; st.spawn(p, true); st.ps.push(p); }
+        for (let w = 0; w < 260; w++) flowStep(st, 33);
+        return st;
+      }
+
+      function flowStep(st, dt) {
+        st.clk += dt;
+        const R = st.R, E = st.E, m = st.mode;
+        st.hot.forEach((h) => { h.age += dt; if (h.age > h.life) st.newHot(h); });
+        st.bursts.forEach((b) => { b.age += dt; });
+        st.bursts = st.bursts.filter((b) => b.age < b.life);
+
+        st.ps.forEach((p) => {
+          if (p.st === 'off') {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            if (!p.exit) {
+              p.vx *= 0.992;
+              p.vy = p.vy * 0.992 + (p.g || 0) * dt;
+            }
+            p.life -= dt;
+            if (p.life < 0 || p.x > st.W + 24) st.spawn(p);
+            return;
+          }
+          if (p.st === 'stuck' || p.st === 'orbit') {
+            p.life -= dt;
+            if (p.st === 'orbit') p.ang += dt * 0.0024 * p.sp;
+            if (p.life < 0) {
+              if (m === 'one' && p.st === 'orbit' && R() < 0.42) {
+                const c = st.P(st.N.R[0], st.N.R[1]), rr = (16 + p.q * 38) * st.sc;
+                const x = c[0] + Math.cos(p.ang) * rr, y = c[1] + Math.sin(p.ang) * rr * 0.8;
+                const ox = Math.cos(p.ang), oy = Math.sin(p.ang);
+                p.st = 'off'; p.exit = false; p.x = x; p.y = y;
+                if (R() < 0.5) {
+                  p.vx = ox * st.speed * 0.5; p.vy = oy * st.speed * 0.3 - st.speed * 0.2; p.g = st.speed * 0.0016; p.life = p.L0 = 1400 + R() * 900;
+                } else {
+                  st.bursts.push({ x, y, age: 0, life: 650 });
+                  p.vx = ox * st.speed * 1.6; p.vy = oy * st.speed * 1.6; p.g = 0; p.life = p.L0 = 320 + R() * 220;
+                }
+                return;
               }
+              st.spawn(p);
+            }
+            return;
+          }
+          const e = E[p.r[p.k]];
+          if (!e) { st.spawn(p); return; }
+          let mult = 1;
+          const s0 = p.s;
+          if (m === 'one' && p.k === 0) mult = 1 - 0.35 * p.s;
+          p.s += dt * st.speed * p.sp * mult / e.len;
+
+          if (m === 'fog' && !p.good) {
+            if (p.derail && p.k === p.dk && p.s >= p.ds) {
+              const a = st.at(e, p.s), b = st.at(e, Math.min(1, p.s + 0.03));
+              const dx = b[0] - a[0], dy = b[1] - a[1];
+              const an = Math.atan2(dy, dx) + (R() < 0.5 ? -1 : 1) * (0.55 + R() * 0.9);
+              const v = st.speed * p.sp * 1.1;
+              p.st = 'off'; p.exit = false; p.x = a[0]; p.y = a[1]; p.vx = Math.cos(an) * v; p.vy = Math.sin(an) * v; p.life = p.L0 = 900 + R() * 1100;
               return;
             }
-            st.spawn(p);
-          }
-          return;
-        }
-        const e = E[p.r[p.k]];
-        if (!e) { st.spawn(p); return; }
-        let mult = 1;
-        const s0 = p.s;
-        if (m === 'one' && p.k === 0) mult = 1 - 0.35 * p.s;
-        p.s += dt * st.speed * p.sp * mult / e.len;
-
-        if (m === 'fog' && !p.good) {
-          if (p.derail && p.k === p.dk && p.s >= p.ds) {
-            const a = st.at(e, p.s), b = st.at(e, Math.min(1, p.s + 0.03));
-            const dx = b[0] - a[0], dy = b[1] - a[1];
-            const an = Math.atan2(dy, dx) + (R() < 0.5 ? -1 : 1) * (0.55 + R() * 0.9);
-            const v = st.speed * p.sp * 1.1;
-            p.st = 'off'; p.x = a[0]; p.y = a[1]; p.vx = Math.cos(an) * v; p.vy = Math.sin(an) * v; p.life = p.L0 = 900 + R() * 1100;
-            return;
-          }
-          for (let hi = 0; hi < st.hot.length; hi++) {
-            const h = st.hot[hi];
-            if (p.r[p.k] === h.e && s0 < h.s && p.s >= h.s && R() < 0.75) {
-              p.s = h.s - p.q * 0.05; p.st = 'stuck'; p.life = 700 + R() * 1500;
-              return;
+            for (let hi = 0; hi < st.hot.length; hi++) {
+              const h = st.hot[hi];
+              if (p.r[p.k] === h.e && s0 < h.s && p.s >= h.s && R() < 0.75) {
+                p.s = h.s - p.q * 0.05; p.st = 'stuck'; p.life = 700 + R() * 1500;
+                return;
+              }
             }
           }
-        }
-        if (m === 'stall' && p.k === 2 && !p.pass) {
-          const sp2 = st.stallS - p.q * 0.18;
-          if (p.s >= sp2) { p.s = sp2; p.st = 'stuck'; p.life = 1600 + R() * 3000; return; }
-        }
-        if (m === 'clot' && p.k === 0 && !p.pass) {
-          const stop = st.clotS - p.q * 0.16;
-          if (p.s >= stop) { p.s = stop; p.st = 'stuck'; p.life = 1500 + R() * 3500; return; }
-        }
-        if (p.s >= 1) {
-          p.s = 0; p.k++;
-          if (m === 'one' && p.k === 1 && !p.pass) { p.st = 'orbit'; p.ang = R() * 6.28; p.life = 2200 + R() * 3200; p.c = 'R'; return; }
-          if (m === 'astray' && p.k === 2 && !p.pass) {
-            const nk = E[p.r[1]].b, nd = st.N[nk], dv = nk === 'V0' ? -1 : nk === 'V2' ? 1 : -0.55;
-            const a0 = st.P(nd[0], nd[1]), a1 = st.P(nd[0] + 0.025, nd[1] + dv * 0.05);
-            const ang = Math.atan2(a1[1] - a0[1], a1[0] - a0[0]) + (p.q - 0.5) * 0.07;
-            const v3 = st.speed * p.sp * 1.15;
-            p.st = 'off'; p.x = a0[0]; p.y = a0[1]; p.vx = Math.cos(ang) * v3; p.vy = Math.sin(ang) * v3; p.g = 0; p.life = p.L0 = 2600 + R() * 900;
-            return;
+          if (m === 'stall' && p.k === 2 && !p.pass) {
+            const sp2 = st.stallS - p.q * 0.18;
+            if (p.s >= sp2) { p.s = sp2; p.st = 'stuck'; p.life = 1600 + R() * 3000; return; }
           }
-          if (m === 'scatter' && p.k === 2 && !p.pass) {
-            const c0 = st.P(st.N[E[p.r[1]].b][0], st.N[E[p.r[1]].b][1]);
-            const an2 = R() * 6.283, v2 = st.speed * (0.18 + R() * 0.32);
-            p.st = 'off'; p.x = c0[0] + Math.cos(an2) * 6 * st.sc; p.y = c0[1] + Math.sin(an2) * 6 * st.sc;
-            p.vx = Math.cos(an2) * v2; p.vy = Math.sin(an2) * v2; p.g = 0; p.life = p.L0 = 1500 + R() * 1600;
-            return;
+          if (m === 'clot' && p.k === 0 && !p.pass) {
+            const stop = st.clotS - p.q * 0.16;
+            if (p.s >= stop) { p.s = stop; p.st = 'stuck'; p.life = 1500 + R() * 3500; return; }
           }
-          if (m === 'loop' && p.k === 2 && !p.pass) { p.st = 'orbit'; p.ang = R() * 6.28; p.life = 2500 + R() * 3000; p.c = E[p.r[1]].b; return; }
-          if (p.k >= p.r.length) {
-            const lastEdge = E[p.r[p.r.length - 1]];
-            const exitPt = lastEdge.pts[lastEdge.pts.length - 1];
-            const vOut = st.speed * p.sp * 1.1;
-            p.st = 'off';
-            p.x = exitPt[0];
-            p.y = exitPt[1];
-            p.vx = vOut;
-            p.vy = 0;
-            p.g = 0;
-            p.life = p.L0 = 1600 + R() * 800;
+          if (p.s >= 1) {
+            p.s = 0; p.k++;
+            if (m === 'one' && p.k === 1 && !p.pass) { p.st = 'orbit'; p.ang = R() * 6.28; p.life = 2200 + R() * 3200; p.c = 'R'; return; }
+            if (m === 'astray' && p.k === 2 && !p.pass) {
+              const nk = E[p.r[1]].b, nd = st.N[nk], dv = nk === 'V0' ? -1 : nk === 'V2' ? 1 : -0.55;
+              const a0 = st.P(nd[0], nd[1]), a1 = st.P(nd[0] + 0.025, nd[1] + dv * 0.05);
+              const ang = Math.atan2(a1[1] - a0[1], a1[0] - a0[0]) + (p.q - 0.5) * 0.07;
+              const v3 = st.speed * p.sp * 1.15;
+              p.st = 'off'; p.exit = false; p.x = a0[0]; p.y = a0[1]; p.vx = Math.cos(ang) * v3; p.vy = Math.sin(ang) * v3; p.g = 0; p.life = p.L0 = 2600 + R() * 900;
+              return;
+            }
+            if (m === 'scatter' && p.k === 2 && !p.pass) {
+              const c0 = st.P(st.N[E[p.r[1]].b][0], st.N[E[p.r[1]].b][1]);
+              const an2 = R() * 6.283, v2 = st.speed * (0.18 + R() * 0.32);
+              p.st = 'off'; p.exit = false; p.x = c0[0] + Math.cos(an2) * 6 * st.sc; p.y = c0[1] + Math.sin(an2) * 6 * st.sc;
+              p.vx = Math.cos(an2) * v2; p.vy = Math.sin(an2) * v2; p.g = 0; p.life = p.L0 = 1500 + R() * 1600;
+              return;
+            }
+            if (m === 'loop' && p.k === 2 && !p.pass) { p.st = 'orbit'; p.ang = R() * 6.28; p.life = 2500 + R() * 3000; p.c = E[p.r[1]].b; return; }
+            if (p.k >= p.r.length) {
+              // Částice po průchodu uzlem T plynule pokračují po vodorovné lince k pravému okraji
+              const lastEdge = E[p.r[p.r.length - 1]];
+              const exitPt = lastEdge.pts[lastEdge.pts.length - 1];
+              const vOut = st.speed * p.sp * 1.05;
+              const remDist = Math.max(120, st.W - exitPt[0]);
+              p.st = 'off';
+              p.exit = true;
+              p.x = exitPt[0];
+              p.y = exitPt[1];
+              p.vx = vOut;
+              p.vy = 0;
+              p.g = 0;
+              p.life = p.L0 = (remDist / Math.max(0.02, vOut)) * (0.75 + R() * 0.35);
+            }
           }
-        }
-      });
-    }
-
-    function flow(cx, W, H, t, st, q) {
-      const dt = st.last == null ? 0 : Math.min(80, Math.max(0, t - st.last));
-      st.last = t;
-      if (dt) flowStep(st, dt);
-
-      cx.setTransform(q, 0, 0, q, 0, 0);
-      cx.clearRect(0, 0, W, H);
-
-      const sc = st.sc, m = st.mode, E = st.E, N = st.N, P = st.P, z = st.z;
-      const pul = 0.5 + 0.5 * Math.sin(st.clk * 0.003);
-      function np(k) { return P(N[k][0], N[k][1]); }
-
-      // 1. Zář v aktivní zóně
-      if (m === 'clot') { const c = st.at(E[0], st.clotS); glow(cx, c[0], c[1], 130 * sc * (1 + 0.08 * pul), RED, 0.18); }
-      if (m === 'loop') { const v = np('V1'); glow(cx, v[0], v[1], 220 * sc, RED, 0.10); }
-      if (m === 'one') { const r = np('R'); glow(cx, r[0], r[1], 210 * sc * (1 + 0.1 * pul), RED, 0.17); }
-      if (m === 'fog') { st.hot.forEach((h) => { const hp = st.at(E[h.e], h.s), k = Math.sin(Math.PI * Math.min(1, h.age / h.life)); glow(cx, hp[0], hp[1], 120 * sc, RED, 0.13 * k); }); }
-      if (m === 'free') { const f = np('V1'); glow(cx, f[0], f[1], 220 * sc, RED, 0.06); }
-      if (m === 'astray') { ['V0', 'V1', 'V2'].forEach((k) => { const v = np(k); glow(cx, v[0], v[1], 110 * sc, RED, 0.07); }); }
-      if (m === 'scatter') { ['V0', 'V1', 'V2'].forEach((k) => { const v = np(k); glow(cx, v[0], v[1], 135 * sc * (1 + 0.08 * pul), RED, 0.09); }); }
-      if (m === 'stall') { const sv = st.at(E[st.EI['V1-T3']], st.stallS); glow(cx, sv[0], sv[1], 240 * sc * (1 + 0.06 * pul), RED, 0.11); }
-
-      // 2. Tlumené přívodní a výstupní linky do okrajů obrazovky
-      cx.save();
-      cx.lineCap = 'round';
-      cx.lineWidth = 1;
-
-      const inEndX = Math.max(1, st.leadIn[1][0]);
-      const inGrad = cx.createLinearGradient(0, 0, inEndX, 0);
-      inGrad.addColorStop(0, 'rgba(' + CREAM + ', 0.02)');
-      inGrad.addColorStop(0.7, 'rgba(' + CREAM + ', 0.06)');
-      inGrad.addColorStop(1, 'rgba(' + CREAM + ', 0.18)');
-      cx.strokeStyle = inGrad;
-      cx.beginPath();
-      cx.moveTo(st.leadIn[0][0], st.leadIn[0][1]);
-      cx.lineTo(st.leadIn[1][0], st.leadIn[1][1]);
-      cx.stroke();
-
-      const outStartX = st.leadOuts[0][0][0];
-      const outGrad = cx.createLinearGradient(outStartX, 0, Math.max(outStartX + 1, W), 0);
-      outGrad.addColorStop(0, 'rgba(' + CREAM + ', 0.14)');
-      outGrad.addColorStop(1, 'rgba(' + CREAM + ', 0.02)');
-      cx.strokeStyle = outGrad;
-      st.leadOuts.forEach((pts) => {
-        cx.beginPath();
-        cx.moveTo(pts[0][0], pts[0][1]);
-        cx.lineTo(pts[1][0], pts[1][1]);
-        cx.stroke();
-      });
-      cx.restore();
-
-      // 3. Pomocná funkce pro ztlumené větve
-      function weak(e) {
-        if (m === 'clot') return e !== E[0];
-        if (m === 'loop') return e.a.charAt(0) === 'V' || e.a.charAt(0) === 'T';
-        if (m === 'one') return e !== E[0];
-        if (m === 'scatter') return e.a.charAt(0) === 'V' || e.a.charAt(0) === 'T';
-        if (m === 'stall') return e.a.charAt(0) === 'T';
-        if (m === 'astray') return e.a.charAt(0) === 'V' || e.a.charAt(0) === 'T';
-        return false;
+        });
       }
 
-      // 4. Vnitřní hrany v herní zóně
-      cx.lineCap = 'round';
-      E.forEach((e, ei) => {
-        const wk = weak(e), thick = (m === 'one' && e === E[0]) || (m === 'fog' && st.good.indexOf(ei) > -1);
-        cx.strokeStyle = 'rgba(' + CREAM + ',' + (wk ? 0.08 : thick ? 0.3 : 0.22) + ')';
-        cx.lineWidth = (thick ? 2.2 : 1) * Math.max(1, sc * 0.9);
-        cx.beginPath();
-        e.pts.forEach((p, i) => (i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])));
-        cx.stroke();
-      });
+      function flow(cx, W, H, t, st, q) {
+        const dt = st.last == null ? 0 : Math.min(80, Math.max(0, t - st.last));
+        st.last = t;
+        if (dt) flowStep(st, dt);
 
-      if (m === 'clot') {
-        cx.strokeStyle = 'rgba(' + RED + ',0.35)';
-        cx.lineWidth = 2.2 * sc;
-        cx.beginPath();
-        const e0 = E[0];
-        for (let i = 0; i <= 24 * st.clotS; i++) {
-          const p = e0.pts[i];
-          i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1]);
+        cx.setTransform(q, 0, 0, q, 0, 0);
+        cx.clearRect(0, 0, W, H);
+
+        const sc = st.sc, m = st.mode, E = st.E, N = st.N, P = st.P, z = st.z;
+        const pul = 0.5 + 0.5 * Math.sin(st.clk * 0.003);
+        function np(k) { return P(N[k][0], N[k][1]); }
+
+        // 1. Zář v aktivní zóně
+        if (m === 'clot') { const c = st.at(E[0], st.clotS); glow(cx, c[0], c[1], 145 * sc * (1 + 0.08 * pul), RED, 0.18); }
+        if (m === 'loop') { const v = np('V1'); glow(cx, v[0], v[1], 240 * sc, RED, 0.10); }
+        if (m === 'one') { const r = np('R'); glow(cx, r[0], r[1], 230 * sc * (1 + 0.1 * pul), RED, 0.17); }
+        if (m === 'fog') { st.hot.forEach((h) => { const hp = st.at(E[h.e], h.s), k = Math.sin(Math.PI * Math.min(1, h.age / h.life)); glow(cx, hp[0], hp[1], 130 * sc, RED, 0.13 * k); }); }
+        if (m === 'free') { const f = np('V1'); glow(cx, f[0], f[1], 260 * sc, RED, 0.07); }
+        if (m === 'astray') { ['V0', 'V1', 'V2'].forEach((k) => { const v = np(k); glow(cx, v[0], v[1], 120 * sc, RED, 0.07); }); }
+        if (m === 'scatter') { ['V0', 'V1', 'V2'].forEach((k) => { const v = np(k); glow(cx, v[0], v[1], 150 * sc * (1 + 0.08 * pul), RED, 0.09); }); }
+        if (m === 'stall') { const sv = st.at(E[st.EI['V1-T3']], st.stallS); glow(cx, sv[0], sv[1], 260 * sc * (1 + 0.06 * pul), RED, 0.11); }
+
+        function weak(e) {
+          if (m === 'clot') return e !== E[0];
+          if (m === 'loop') return e.a.charAt(0) === 'V' || e.a.charAt(0) === 'T';
+          if (m === 'one') return e !== E[0];
+          if (m === 'scatter') return e.a.charAt(0) === 'V' || e.a.charAt(0) === 'T';
+          if (m === 'stall') return e.a.charAt(0) === 'T';
+          if (m === 'astray') return e.a.charAt(0) === 'V' || e.a.charAt(0) === 'T';
+          return false;
         }
-        cx.stroke();
-      }
 
-      // 5. Uzly
-      Object.keys(N).forEach((k) => {
-        const p = np(k), r = (k === 'M' || k === 'R' ? 4.2 : 3.2) * sc;
-        const dim = (m === 'clot' && k !== 'M') || ((m === 'loop' || m === 'scatter' || m === 'stall' || m === 'astray') && k.charAt(0) === 'T') || (m === 'one' && k !== 'M' && k !== 'R');
-        cx.fillStyle = '#070505';
-        cx.strokeStyle = 'rgba(' + CREAM + ',' + (dim ? 0.18 : 0.55) + ')';
-        cx.lineWidth = 1.2;
+        // 2. Přívodní a výstupní linky od kraje do kraje obrazovky
+        cx.save();
+        cx.lineCap = 'round';
+        cx.lineWidth = Math.max(1, sc * 0.9);
+
+        const inEndX = Math.max(1, st.leadIn[1][0]);
+        const inGrad = cx.createLinearGradient(0, 0, inEndX, 0);
+        inGrad.addColorStop(0, 'rgba(' + CREAM + ', 0.04)');
+        inGrad.addColorStop(0.65, 'rgba(' + CREAM + ', 0.12)');
+        inGrad.addColorStop(1, 'rgba(' + CREAM + ', 0.22)');
+        cx.strokeStyle = inGrad;
         cx.beginPath();
-        cx.arc(p[0], p[1], r, 0, 6.283);
-        cx.fill();
+        cx.moveTo(st.leadIn[0][0], st.leadIn[0][1]);
+        cx.lineTo(st.leadIn[1][0], st.leadIn[1][1]);
         cx.stroke();
-      });
 
-      // 6. Částice (mimo hlavní zónu ztlumené pod textem)
-      cx.save();
-      cx.globalCompositeOperation = 'lighter';
-      st.ps.forEach((p) => {
-        let pos;
-        const e = E[p.r[p.k]];
-        if (p.st === 'off') {
-          pos = [p.x, p.y];
-        } else if (p.st === 'orbit') {
-          const c = np(p.c), rr = (m === 'one' ? 16 + p.q * 38 : 14 + p.q * 16) * sc;
-          pos = [c[0] + Math.cos(p.ang) * rr, c[1] + Math.sin(p.ang) * rr * 0.8];
-        } else {
-          if (!e) return;
-          pos = st.at(e, p.s);
-          if (p.st === 'stuck') {
-            pos = [pos[0] + Math.sin(st.clk * 0.01 + p.q * 50) * 1.2 * sc, pos[1] + Math.cos(st.clk * 0.012 + p.q * 30) * 1.2 * sc];
+        const outStartX = st.leadOuts[0][0][0];
+        const outWeak = m !== 'free';
+        const outStartAlpha = outWeak ? 0.09 : 0.22;
+        const outEndAlpha = outWeak ? 0.02 : 0.05;
+        const outGrad = cx.createLinearGradient(outStartX, 0, Math.max(outStartX + 1, W), 0);
+        outGrad.addColorStop(0, 'rgba(' + CREAM + ', ' + outStartAlpha + ')');
+        outGrad.addColorStop(1, 'rgba(' + CREAM + ', ' + outEndAlpha + ')');
+        cx.strokeStyle = outGrad;
+        st.leadOuts.forEach((pts) => {
+          cx.beginPath();
+          cx.moveTo(pts[0][0], pts[0][1]);
+          cx.lineTo(pts[1][0], pts[1][1]);
+          cx.stroke();
+        });
+        cx.restore();
+
+        // 3. Vnitřní hrany
+        cx.lineCap = 'round';
+        E.forEach((e, ei) => {
+          const wk = weak(e), thick = (m === 'one' && e === E[0]) || (m === 'fog' && st.good.indexOf(ei) > -1);
+          cx.strokeStyle = 'rgba(' + CREAM + ',' + (wk ? 0.09 : thick ? 0.32 : 0.22) + ')';
+          cx.lineWidth = (thick ? 2.4 : 1) * Math.max(1, sc * 0.9);
+          cx.beginPath();
+          e.pts.forEach((p, i) => (i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])));
+          cx.stroke();
+        });
+
+        if (m === 'clot') {
+          cx.strokeStyle = 'rgba(' + RED + ',0.38)';
+          cx.lineWidth = 2.4 * sc;
+          cx.beginPath();
+          const e0 = E[0];
+          for (let i = 0; i <= 24 * st.clotS; i++) {
+            const p = e0.pts[i];
+            i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1]);
           }
-        }
-
-        const insideZone = pos[0] >= z.x0 && pos[0] <= z.x1 && pos[1] >= z.y0 && pos[1] <= z.y1;
-        const zoneFade = insideZone ? 1.0 : 0.30;
-
-        const down = (m === 'clot' && p.k > 0) || (m === 'loop' && p.k > 1 && p.st === 'go') || (m === 'one' && p.k > 0 && p.st === 'go') || (m === 'scatter' && p.k > 1 && p.st === 'go') || (m === 'stall' && p.k > 2 && p.st === 'go');
-        const baseA = down ? 0.42 : p.st === 'off' ? (m === 'astray' ? 0.9 * Math.min(1, 2.2 * Math.max(0, p.life / p.L0)) : 0.85 * Math.max(0, p.life / p.L0)) : 0.9;
-        const a = baseA * zoneFade;
-
-        if (p.st === 'off') {
-          const vl = Math.hypot(p.vx, p.vy) || 1, tl = (m === 'astray' ? 34 : 18) * sc;
-          cx.strokeStyle = 'rgba(' + RED_L + ',' + (a * (m === 'astray' ? 0.55 : 0.35)).toFixed(3) + ')';
-          cx.lineWidth = 1.2 * sc;
-          cx.beginPath();
-          cx.moveTo(pos[0], pos[1]);
-          cx.lineTo(pos[0] - (p.vx / vl) * tl, pos[1] - (p.vy / vl) * tl);
           cx.stroke();
         }
-        cx.fillStyle = 'rgba(' + RED + ',' + (a * 0.16).toFixed(3) + ')';
-        cx.beginPath();
-        cx.arc(pos[0], pos[1], 5.5 * sc, 0, 6.283);
-        cx.fill();
-        cx.fillStyle = 'rgba(' + RED_L + ',' + a.toFixed(3) + ')';
-        cx.beginPath();
-        cx.arc(pos[0], pos[1], 1.6 * sc, 0, 6.283);
-        cx.fill();
-      });
-      cx.restore();
 
-      st.bursts.forEach((b) => {
-        const k = b.age / b.life, rr = (3 + 16 * k) * sc, a = (1 - k) * 0.5;
-        cx.strokeStyle = 'rgba(' + RED + ',' + a.toFixed(3) + ')';
-        cx.lineWidth = 1;
-        cx.beginPath();
-        cx.arc(b.x, b.y, rr, 0, 6.283);
-        cx.stroke();
-        for (let j = 0; j < 4; j++) {
-          const an = j * 1.571 + b.x * 0.01, r1 = rr * 0.6, r2 = rr * 1.25;
+        // 4. Uzly
+        Object.keys(N).forEach((k) => {
+          const p = np(k), r = (k === 'M' || k === 'R' ? 4.4 : 3.4) * sc;
+          const dim = (m === 'clot' && k !== 'M') || ((m === 'loop' || m === 'scatter' || m === 'stall' || m === 'astray') && k.charAt(0) === 'T') || (m === 'one' && k !== 'M' && k !== 'R');
+          cx.fillStyle = '#070505';
+          cx.strokeStyle = 'rgba(' + CREAM + ',' + (dim ? 0.2 : 0.58) + ')';
+          cx.lineWidth = 1.25;
           cx.beginPath();
-          cx.moveTo(b.x + Math.cos(an) * r1, b.y + Math.sin(an) * r1);
-          cx.lineTo(b.x + Math.cos(an) * r2, b.y + Math.sin(an) * r2);
+          cx.arc(p[0], p[1], r, 0, 6.283);
+          cx.fill();
           cx.stroke();
-        }
-      });
+        });
 
-      if (m === 'fog') {
-        st.hot.forEach((h) => {
-          const hp = st.at(E[h.e], Math.min(1, h.s + 0.02)), k = Math.sin(Math.PI * Math.min(1, h.age / h.life));
-          if (k < 0.05) return;
+        // 5. Částice s plynulým dozvukem směrem k okraji
+        cx.save();
+        cx.globalCompositeOperation = 'lighter';
+        st.ps.forEach((p) => {
+          let pos;
+          const e = E[p.r[p.k]];
+          if (p.st === 'off') {
+            pos = [p.x, p.y];
+          } else if (p.st === 'orbit') {
+            const c = np(p.c), rr = (m === 'one' ? 16 + p.q * 38 : 14 + p.q * 16) * sc;
+            pos = [c[0] + Math.cos(p.ang) * rr, c[1] + Math.sin(p.ang) * rr * 0.8];
+          } else {
+            if (!e) return;
+            pos = st.at(e, p.s);
+            if (p.st === 'stuck') {
+              pos = [pos[0] + Math.sin(st.clk * 0.01 + p.q * 50) * 1.2 * sc, pos[1] + Math.cos(st.clk * 0.012 + p.q * 30) * 1.2 * sc];
+            }
+          }
+
+          const edgeFade = pos[0] > W - 140 ? Math.max(0, (W - pos[0]) / 140) : 1;
+          const dyOut = Math.max(0, z.y0 - pos[1], pos[1] - z.y1);
+          const vertFade = dyOut > 0 ? Math.max(0.2, 1 - dyOut / (140 * sc)) : 1;
+
+          const down = (m === 'clot' && p.k > 0) || (m === 'loop' && p.k > 1 && p.st === 'go') || (m === 'one' && p.k > 0 && p.st === 'go') || (m === 'scatter' && p.k > 1 && p.st === 'go') || (m === 'stall' && p.k > 2 && p.st === 'go');
+          const baseA = down
+            ? 0.42
+            : p.st === 'off'
+              ? p.exit
+                ? (down ? 0.42 : 0.88) * Math.min(1, 1.4 * Math.max(0, p.life / p.L0))
+                : (m === 'astray' ? 0.9 * Math.min(1, 2.2 * Math.max(0, p.life / p.L0)) : 0.85 * Math.max(0, p.life / p.L0))
+              : 0.92;
+          const a = baseA * edgeFade * vertFade;
+          if (a <= 0.01) return;
+
+          if (p.st === 'off' && !p.exit) {
+            const vl = Math.hypot(p.vx, p.vy) || 1, tl = (m === 'astray' ? 34 : 18) * sc;
+            cx.strokeStyle = 'rgba(' + RED_L + ',' + (a * (m === 'astray' ? 0.55 : 0.35)).toFixed(3) + ')';
+            cx.lineWidth = 1.2 * sc;
+            cx.beginPath();
+            cx.moveTo(pos[0], pos[1]);
+            cx.lineTo(pos[0] - (p.vx / vl) * tl, pos[1] - (p.vy / vl) * tl);
+            cx.stroke();
+          }
+          cx.fillStyle = 'rgba(' + RED + ',' + (a * 0.17).toFixed(3) + ')';
+          cx.beginPath();
+          cx.arc(pos[0], pos[1], 5.6 * sc, 0, 6.283);
+          cx.fill();
+          cx.fillStyle = 'rgba(' + RED_L + ',' + a.toFixed(3) + ')';
+          cx.beginPath();
+          cx.arc(pos[0], pos[1], 1.7 * sc, 0, 6.283);
+          cx.fill();
+        });
+        cx.restore();
+
+        st.bursts.forEach((b) => {
+          const k = b.age / b.life, rr = (3 + 16 * k) * sc, a = (1 - k) * 0.5;
+          cx.strokeStyle = 'rgba(' + RED + ',' + a.toFixed(3) + ')';
+          cx.lineWidth = 1;
+          cx.beginPath();
+          cx.arc(b.x, b.y, rr, 0, 6.283);
+          cx.stroke();
+          for (let j = 0; j < 4; j++) {
+            const an = j * 1.571 + b.x * 0.01, r1 = rr * 0.6, r2 = rr * 1.25;
+            cx.beginPath();
+            cx.moveTo(b.x + Math.cos(an) * r1, b.y + Math.sin(an) * r1);
+            cx.lineTo(b.x + Math.cos(an) * r2, b.y + Math.sin(an) * r2);
+            cx.stroke();
+          }
+        });
+
+        if (m === 'fog') {
+          st.hot.forEach((h) => {
+            const hp = st.at(E[h.e], Math.min(1, h.s + 0.02)), k = Math.sin(Math.PI * Math.min(1, h.age / h.life));
+            if (k < 0.05) return;
+            cx.save();
+            cx.globalAlpha = k;
+            cx.shadowColor = 'rgba(' + RED + ',0.9)';
+            cx.shadowBlur = 12 * sc;
+            cx.fillStyle = '#120707';
+            cx.strokeStyle = 'rgba(' + CREAM + ',0.5)';
+            cx.lineWidth = 1.2;
+            cx.beginPath();
+            cx.arc(hp[0], hp[1], 4.5 * sc, 0, 6.283);
+            cx.fill();
+            cx.stroke();
+            cx.restore();
+          });
+        }
+
+        if (m === 'clot') {
+          const c2 = st.at(E[0], st.clotS + 0.02);
           cx.save();
-          cx.globalAlpha = k;
           cx.shadowColor = 'rgba(' + RED + ',0.9)';
-          cx.shadowBlur = 12 * sc;
+          cx.shadowBlur = 18 * sc;
           cx.fillStyle = '#120707';
-          cx.strokeStyle = 'rgba(' + CREAM + ',0.5)';
-          cx.lineWidth = 1.2;
+          cx.strokeStyle = 'rgba(' + CREAM + ',0.55)';
+          cx.lineWidth = 1.4;
           cx.beginPath();
-          cx.arc(hp[0], hp[1], 4.5 * sc, 0, 6.283);
+          cx.arc(c2[0], c2[1], 7 * sc, 0, 6.283);
           cx.fill();
           cx.stroke();
           cx.restore();
+        }
+
+        // 6. Popisky uzlů v Sekci 3
+        if (st.nl) return;
+        const isNarrow = z.w < 440;
+        const fontPx = isNarrow ? 11 : Math.round(13 * Math.max(0.95, sc * 0.92));
+        cx.fillStyle = 'rgba(' + CREAM + ',0.82)';
+        cx.font = fontPx + 'px "Geist Mono", ui-monospace, monospace';
+        cx.textAlign = 'center';
+        const qMark = m === 'one' ? ' ?' : '';
+        const L = [['M', 'MAJITEL'], ['R', 'ŘEDITEL'], ['V2', 'VEDENÍ' + qMark], ['T5', 'TÝM' + qMark]];
+        L.forEach((l) => {
+          const p = np(l[0]);
+          const dy = (m === 'one' && l[0] === 'R' ? -56 : l[0] === 'V2' ? 34 : 24) * sc;
+          cx.fillText(l[1], p[0], p[1] + dy);
         });
       }
 
-      if (m === 'clot') {
-        const c2 = st.at(E[0], st.clotS + 0.02);
-        cx.save();
-        cx.shadowColor = 'rgba(' + RED + ',0.9)';
-        cx.shadowBlur = 18 * sc;
-        cx.fillStyle = '#120707';
-        cx.strokeStyle = 'rgba(' + CREAM + ',0.55)';
-        cx.lineWidth = 1.4;
-        cx.beginPath();
-        cx.arc(c2[0], c2[1], 7 * sc, 0, 6.283);
-        cx.fill();
-        cx.stroke();
-        cx.restore();
-      }
+      const LIB = { flow: { d: flow, p: flowPrep } };
+      let items = [];
 
-      // 7. Popisky uzlů (v ostrých CSS pixelech)
-      if (st.nl) return;
-      const isNarrow = z.w < 440;
-      const fontPx = isNarrow ? 11 : Math.round(12 * Math.max(1, sc * 0.95));
-      cx.fillStyle = 'rgba(' + CREAM + ',0.82)';
-      cx.font = fontPx + 'px "Geist Mono", ui-monospace, monospace';
-      cx.textAlign = 'center';
-      const qMark = m === 'one' ? ' ?' : '';
-      const L = [['M', 'MAJITEL'], ['R', 'ŘEDITEL'], ['V2', 'VEDENÍ' + qMark], ['T5', 'TÝM' + qMark]];
-      L.forEach((l) => {
-        const p = np(l[0]);
-        const dy = (m === 'one' && l[0] === 'R' ? -52 : l[0] === 'V2' ? 34 : 22) * sc;
-        cx.fillText(l[1], p[0], p[1] + dy);
-      });
-    }
+      function setup(cv) {
+        const k = cv.dataset.viz, lib = LIB[k];
+        if (!lib) return;
+        const section = cv.closest('.lp-section');
+        const band = section && section.querySelector('.viz-band');
+        const it = { cv, cx: cv.getContext('2d'), lib, W: 0, H: 0, q: 1, zKey: '', s: null, on: true, t0: 4200 };
 
-    const LIB = { flow: { d: flow, p: flowPrep } };
-    let items = [];
+        function size(force) {
+          const r = cv.getBoundingClientRect();
+          const b = band ? band.getBoundingClientRect() : r;
+          const q = Math.min(window.devicePixelRatio || 1, 2);
+          const newW = Math.max(2, Math.round(r.width));
+          const newH = Math.max(2, Math.round(r.height));
+          const newZKey = [
+            Math.round(b.left - r.left),
+            Math.round(b.top - r.top),
+            Math.round(b.width),
+            Math.round(b.height)
+          ].join(':');
 
-    function setup(cv) {
-      const k = cv.dataset.viz, lib = LIB[k];
-      if (!lib) return;
-      const it = { cv, cx: cv.getContext('2d'), lib, W: 0, H: 0, q: 1, s: null, on: true, t0: 4200 };
+          if (!force && newW === it.W && newH === it.H && q === it.q && newZKey === it.zKey && it.s) return;
 
-      function size(force) {
-        const r = cv.getBoundingClientRect();
-        const q = Math.min(window.devicePixelRatio || 1, 2);
-        const newW = Math.max(2, Math.round(r.width));
-        const newH = Math.max(2, Math.round(r.height));
-        if (!force && newW === it.W && newH === it.H && q === it.q && it.s) return;
-
-        it.W = newW;
-        it.H = newH;
-        it.q = q;
-        cv.width = Math.round(newW * q);
-        cv.height = Math.round(newH * q);
-        it.s = lib.p ? lib.p(it.W, it.H, cv) : null;
-        it.lib.d(it.cx, it.W, it.H, it.t0, it.s, it.q);
-      }
-
-      it.size = size;
-      if ('ResizeObserver' in window) new ResizeObserver(() => size(false)).observe(cv);
-      else window.addEventListener('resize', () => size(false));
-      if ('IntersectionObserver' in window) {
-        new IntersectionObserver((es) => { it.on = es[0].isIntersecting; }, { threshold: 0.05 }).observe(cv);
-      }
-      size(true);
-      if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(() => {
-          if (it.s) it.lib.d(it.cx, it.W, it.H, it.t0, it.s, it.q);
-        });
-      }
-      items.push(it);
-    }
-
-    function scan() {
-      document.querySelectorAll('canvas.viz').forEach((cv) => {
-        if (cv.dataset.vizOn) return;
-        cv.dataset.vizOn = '1';
-        setup(cv);
-      });
-    }
-
-    window.CoMViz = {
-      scan,
-      refresh(cv) {
-        items.forEach((it) => { if (it.cv === cv) it.size(true); });
-      }
-    };
-
-    scan();
-    if (reduceMotion) return;
-
-    let last = 0;
-    (function loop(t) {
-      if (t - last > 33) {
-        last = t;
-        items = items.filter((it) => it.cv.isConnected);
-        items.forEach((it) => {
-          if (!it.on) return;
-          it.t0 += 33;
+          it.W = newW;
+          it.H = newH;
+          it.q = q;
+          it.zKey = newZKey;
+          cv.width = Math.round(newW * q);
+          cv.height = Math.round(newH * q);
+          it.s = lib.p ? lib.p(it.W, it.H, cv) : null;
           it.lib.d(it.cx, it.W, it.H, it.t0, it.s, it.q);
+        }
+
+        it.size = size;
+        if ('ResizeObserver' in window) {
+          const ro = new ResizeObserver(() => size(false));
+          ro.observe(cv);
+          if (band) ro.observe(band);
+        } else {
+          window.addEventListener('resize', () => size(false));
+        }
+        if ('IntersectionObserver' in window) {
+          new IntersectionObserver((es) => { it.on = es[0].isIntersecting; }, { threshold: 0.05 }).observe(cv);
+        }
+        size(true);
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(() => size(true));
+        }
+        items.push(it);
+      }
+
+      function scan() {
+        document.querySelectorAll('canvas.viz').forEach((cv) => {
+          if (cv.dataset.vizOn) return;
+          cv.dataset.vizOn = '1';
+          setup(cv);
         });
       }
-      requestAnimationFrame(loop);
-    })(0);
-  })();
+
+      window.CoMViz = {
+        scan,
+        refresh(cv) {
+          items.forEach((it) => { if (it.cv === cv) it.size(true); });
+        }
+      };
+
+      scan();
+      if (reduceMotion) return;
+
+      let last = 0;
+      (function loop(t) {
+        if (t - last > 33) {
+          last = t;
+          items = items.filter((it) => it.cv.isConnected);
+          items.forEach((it) => {
+            if (!it.on) return;
+            it.t0 += 33;
+            it.lib.d(it.cx, it.W, it.H, it.t0, it.s, it.q);
+          });
+        }
+        requestAnimationFrame(loop);
+      })(0);
+    })();
 });

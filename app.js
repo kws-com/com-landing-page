@@ -637,36 +637,37 @@ document.addEventListener('DOMContentLoaded', () => {
       cx.restore();
     }
 
-    function flowPrep(W, H, cv) {
+    function flowPrep(W, H, cv, q) {
       const mode = (cv && cv.dataset.case) || 'free';
       const zoneType = (cv && cv.dataset.zone) || 'right';
-      const isDesktop = W >= 960;
+      const isDesktop = window.innerWidth > 960;
       const hz = isDesktop || W >= H * 1.15;
       const R = rng(23);
 
-      // Definice hlavní herní plochy (z) uvnitř full-bleed canvasu
+      // Najdeme reálný pravý sloupec v gridu příslušné sekce, aby "L" zóna seděla 1:1 s layoutem
+      const section = cv.closest('.lp-section');
+      const slot = section && section.querySelector(
+        zoneType === 'right-wide' ? '.visual-slot-780' : '.visual-slot-582'
+      );
+
       let z;
-      if (isDesktop) {
-        const padR = Math.max(88, W * 0.065);
-        const boxW = zoneType === 'right-wide'
-          ? Math.min(780, W * 0.48)
-          : Math.min(582, W * 0.40);
-        const boxH = zoneType === 'right-wide'
-          ? Math.min(360, H * 0.44)
-          : Math.min(448, H * 0.52);
-        const x1 = W - padR;
-        const x0 = x1 - boxW;
-        const y0 = (H - boxH) * 0.48;
-        const y1 = y0 + boxH;
-        z = { x0, y0, x1, y1, w: boxW, h: boxH };
+      if (slot && cv) {
+        const cvRect = cv.getBoundingClientRect();
+        const slRect = slot.getBoundingClientRect();
+        const x0 = (slRect.left - cvRect.left) * q;
+        const y0 = (slRect.top - cvRect.top) * q;
+        const w = Math.max(120, slRect.width * q);
+        const h = Math.max(120, slRect.height * q);
+        z = { x0, y0, x1: x0 + w, y1: y0 + h, w, h };
       } else {
-        // Mobil / Tablet: hlavní zóna pod nadpisem
-        const padX = Math.max(20, W * 0.06);
-        const x0 = padX;
+        // Bezpečný fallback, pokud slot není nalezen
+        const padX = Math.max(40, W * 0.08);
+        const w = isDesktop ? W * 0.42 : W - padX * 2;
+        const h = isDesktop ? H * 0.44 : H * 0.45;
         const x1 = W - padX;
-        const y0 = H * 0.36;
-        const y1 = H * 0.86;
-        z = { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
+        const x0 = x1 - w;
+        const y0 = (H - h) * 0.42;
+        z = { x0, y0, x1, y1: y0 + h, w, h };
       }
 
       const sc = Math.max(0.72, Math.min(1.35, Math.min(z.w, z.h) / 380));
@@ -722,7 +723,7 @@ document.addEventListener('DOMContentLoaded', () => {
         leadIn.push([mPos[0], 0], [mPos[0], z.y0], mPos);
       }
 
-      const leadOuts = tv.map((v, i) => {
+      const leadOuts = tv.map((v) => {
         const tPos = P(0.84, v);
         return hz
           ? [tPos, [z.x1, tPos[1]], [W, tPos[1]]]
@@ -1104,13 +1105,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const it = { cv, cx: cv.getContext('2d'), lib, W: 1, H: 1, s: null, on: true, t0: 4200 };
       function size() {
         const r = cv.getBoundingClientRect();
-        // Oprava ostrosti: DPR až 2 místo 1.5
         const q = Math.min(window.devicePixelRatio || 1, 2);
         it.W = Math.max(2, Math.round(r.width * q));
         it.H = Math.max(2, Math.round(r.height * q));
         cv.width = it.W;
         cv.height = it.H;
-        it.s = lib.p ? lib.p(it.W, it.H, cv) : null;
+        it.s = lib.p ? lib.p(it.W, it.H, cv, q) : null;
         it.lib.d(it.cx, it.W, it.H, it.t0, it.s);
       }
       it.size = size;

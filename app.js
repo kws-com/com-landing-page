@@ -589,6 +589,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const RED = '223,23,23';     // --color-red (#DF1717)
     const RED_L = '246,86,86';   // --color-red-l (#F65656)
     const CREAM = '235,231,224'; // --color-grey-l (#EBE7E0)
+    const GREY_D = '66,66,66';   // --color-grey-d (#424242)
     const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function rng(seed) {

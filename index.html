@@ -228,39 +228,41 @@
     </section>
 
     <!-- SECTION 3 (index 2): BOLEST VZNIKÁ, KDYŽ MOC FIRMOU NEPROUDÍ, JAK MÁ -->
-    <section class="lp-section" id="proudeni" data-index="2" data-rail-label="PROUDĚNÍ">
-      <div class="container-1532 stack-lg">
+    <section class="lp-section" id="bolest" data-index="2" data-rail-label="PROUDĚNÍ">
+        <div class="viz-stage-bg" aria-hidden="true">
+        <canvas class="viz" id="viz-pain-flow" data-viz="flow" data-case="clot" data-zone="right"></canvas>
+        </div>
+
+        <div class="container-1532 stack-lg viz-foreground">
         <div class="grid-2col-center">
-          <div>
+            <div>
             <h2 class="section-h2">
                 PROBLÉMY VZNIKAJÍ,<br />
                 KDYŽ MOC FIRMOU <span class="text-accent">NEPROUDÍ</span>, JAK MÁ.
-                </h2>
-          </div>
+            </h2>
+            </div>
 
-          <div class="visual-slot-582 viz-box-flow">
-            <canvas class="viz" id="viz-pain-flow" data-viz="flow" data-case="clot" aria-label="Vizualizace toku moci ve firmě"></canvas>
-          </div>
+            <div class="visual-slot-582" aria-hidden="true"></div>
         </div>
 
         <div class="quote-carousel-wrap">
-          <div class="quote-controls-row">
+            <div class="quote-controls-row">
             <button type="button" class="quote-arrow-btn" id="quote-prev" aria-label="Předchozí citát">
-              <span class="arrow-icon" data-inline-svg="./assets/svg/com-arrow-left.svg"></span>
+                <span class="arrow-icon" data-inline-svg="./assets/svg/com-arrow-left.svg"></span>
             </button>
 
             <blockquote class="quote-copy" id="quote-text">
-              „Rozhodují jiní, ale já nesu faktickou odpovědnost.“
+                „Rozhodují jiní, ale já nesu faktickou odpovědnost.“
             </blockquote>
 
             <button type="button" class="quote-arrow-btn" id="quote-next" aria-label="Další citát">
-              <span class="arrow-icon" data-inline-svg="./assets/svg/com-arrow-right.svg"></span>
+                <span class="arrow-icon" data-inline-svg="./assets/svg/com-arrow-right.svg"></span>
             </button>
-          </div>
+            </div>
 
-          <div class="quote-pagination" id="quote-dots" role="tablist" aria-label="Výběr citátu"></div>
+            <div class="quote-pagination" id="quote-dots" role="tablist" aria-label="Výběr citátu"></div>
         </div>
-      </div>
+        </div>
     </section>
 
     <!-- SECTION 4 (index 3): PŘEKÁŽKY -->
@@ -318,42 +320,44 @@
 
     <!-- SECTION 5 (index 4): NECHCETE JINOU FIRMU. CHCETE TU SVOU O ÚROVEŇ VÝŠ -->
     <section class="lp-section" id="uroven" data-index="4" data-rail-label="ÚROVEŇ">
-      <div class="container-1532 stack-lg">
-        <div class="grid-2col-center">
-          <div>
-            <h2 class="section-h2">
-              NECHCETE JINOU. CHCETE <span class="text-accent">LEPŠÍ FIRMU</span>.
-            </h2>
-          </div>
+        <div class="viz-stage-bg" aria-hidden="true">
+        <canvas class="viz" id="viz-level-flow" data-viz="flow" data-case="free" data-labels="0" data-zone="right-wide"></canvas>
+        </div>
 
-          <div class="visual-slot-780 viz-box-level">
-            <canvas class="viz" id="viz-level-flow" data-viz="flow" data-case="free" data-labels="0" aria-label="Schéma posunu firmy o úroveň výš"></canvas>
-          </div>
+        <div class="container-1532 stack-lg viz-foreground">
+        <div class="grid-2col-center">
+            <div>
+            <h2 class="section-h2">
+                NECHCETE JINOU. CHCETE <span class="text-accent">LEPŠÍ FIRMU</span>.
+            </h2>
+            </div>
+
+            <div class="visual-slot-780" aria-hidden="true"></div>
         </div>
 
         <div class="grid-3-cards">
-          <article class="sbox-card">
+            <article class="sbox-card">
             <div class="sbox-tab sbox-tab--outlined">MOC</div>
             <div class="sbox-body sbox-body--spacious">
-              <p>Rozhodnutí nečekají, dělají je ti správní lidé na správných místech.</p>
+                <p>Rozhodnutí nečekají, dělají je ti správní lidé na správných místech.</p>
             </div>
-          </article>
+            </article>
 
-          <article class="sbox-card">
+            <article class="sbox-card">
             <div class="sbox-tab sbox-tab--outlined">ODPOVĚDNOST</div>
             <div class="sbox-body sbox-body--spacious">
-              <p>Vaši lidé drží svoje díly firemní skládačky tak, jak mají.</p>
+                <p>Vaši lidé drží svoje díly firemní skládačky tak, jak mají.</p>
             </div>
-          </article>
+            </article>
 
-          <article class="sbox-card">
+            <article class="sbox-card">
             <div class="sbox-tab sbox-tab--outlined">DOPAD</div>
             <div class="sbox-body sbox-body--spacious">
-              <p>Investované zdroje nosí očekávané výsledky bez větší frustrace.</p>
+                <p>Investované zdroje přínáší očekávané výsledky bez větší frustrace.</p>
             </div>
-          </article>
+            </article>
         </div>
-      </div>
+        </div>
     </section>
 
     <!-- SECTION 6 (index 5): PERMANENTNÍ DOPAD -->
@@ -364,7 +368,7 @@
             <span class="text-accent">PERMANENTNÍ</span> DOPAD
             </h2>
             <p class="impact-lead">
-            Co ve firmě změnit, vám navrhne leckdo. Dosáhnout ale dlouhodobé změny přemýšlení a rozhodování je ten kumšt, kde se ukrývá opravdový byznysový impact. Proto se náš design drží tří hlavních principů změny.
+            Co ve firmě změnit, vám navrhne leckdo. Dosáhnout ale dlouhodobé změny přemýšlení a rozhodování je ten kumšt, ve kterém se ukrývá opravdový byznysový impact. Proto se náš design drží tří hlavních principů změny.
             </p>
         </div>
 
@@ -448,7 +452,7 @@
         <div class="verbox-body">
             <div class="verbox-item">
             <h3 class="verbox-h6">IMPACT OD PRVNÍHO DNE.</h3>
-            <p class="verbox-p">Nečekáte měsíce, než přijde „ta reálná práce“. I sběr dat stavíme tak, aby rovnou měnil, jak se ve firmě přemýšlí. Dopad tak přichází okamžitě – s prvním rozhovorem.</p>
+            <p class="verbox-p">Nečekáte měsíce, než přijde „ta reálná práce“. I sběr dat stavíme tak, aby rovnou měnil, jak se ve firmě přemýšlí. Dopad tak začíná už prvním rozhovorem.</p>
             </div>
 
             <div class="verbox-item">
@@ -513,7 +517,7 @@
             </div>
             <div class="member-info">
             <h3 class="member-name">FILIP GÁBOR</h3>
-            <p class="member-bio">Facilitátor a expert na designové myšlení, vzdělávání a práci s lidmi v praxi za konkrétním účelem.</p>
+            <p class="member-bio">Facilitátor a expert na designové myšlení a vzdělávání. Když vede skupinu, lidé pracují naplno a odcházejí s výsledkem.</p>
             </div>
         </article>
 
@@ -533,7 +537,7 @@
             </div>
             <div class="member-info">
             <h3 class="member-name">ANTONÍN „SMEJKO“ NOVÁK</h3>
-            <p class="member-bio">Víc než 15 let se věnuje otázce, jak spájet svět práce s lidmi se světem systémů a technologií.</p>
+            <p class="member-bio">Víc než 15 let se věnuje otázce, jak spojovat svět práce s lidmi se světem systémů a technologií.</p>
             </div>
         </article>
         </div>

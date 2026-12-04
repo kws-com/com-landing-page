@@ -1541,11 +1541,7 @@ canvas.viz {
   }
 
   .lp-section {
-    height: auto;
-    min-height: auto;
-    padding: 56px 24px;
-    overflow: visible;
-    justify-content: center;
+    position: relative;
   }
 
   .lp-section--hero {
@@ -1595,26 +1591,54 @@ canvas.viz {
     gap: 24px;
   }
 
-  .visual-slot-582,
+  .visual-slot-582 {
+      min-height: 320px;
+    }
+
+.visual-slot-780 {
+    min-height: 220px;
+    }
+
+  .viz-foreground {
+    position: relative;
+    z-index: 1;
+  }
+
+  .viz-stage-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 92%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  }
+
+  .viz-stage-bg canvas.viz {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .viz-foreground {
+    position: relative;
+    z-index: 1;
+  }
+
+  .visual-slot-582 {
+    max-width: 100%;
+    margin-left: 0;
+    min-height: 340px;
+  }
+
   .visual-slot-780 {
     max-width: 100%;
     margin-left: 0;
-  }
-
-  .viz-box-flow {
-    aspect-ratio: 4 / 3;
-    min-height: 240px;
-  }
-
-  .viz-box-level {
-    aspect-ratio: 16 / 10;
-    min-height: 190px;
-  }
-
-  canvas.viz {
-      inset: -8%;
-      width: 116%;
-      height: 116%;
+    min-height: 260px;
   }
 
   .pain-trigger {

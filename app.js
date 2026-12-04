@@ -582,13 +582,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   }
-  /* ------------------------------------------------------------------------
-     6. FLOW & PCD CANVAS VISUALIZATIONS (RESPONSIVE)
-     ------------------------------------------------------------------------ */
+/* ------------------------------------------------------------------------
+      6. FLOW & PCD CANVAS VISUALIZATIONS (FULL-BLEED + L-CROP MARKS)
+      ------------------------------------------------------------------------ */
   (function initComVisualizations() {
-    const RED = '223,23,23';   // --color-red (#DF1717)
-    const RED_L = '246,86,86'; // --color-red-l (#F65656)
-    const CREAM = '235,231,224';
+    const RED = '223,23,23';     // --color-red (#DF1717)
+    const RED_L = '246,86,86';   // --color-red-l (#F65656)
+    const CREAM = '235,231,224'; // --color-grey-l (#EBE7E0)
+    const GREY_D = '66,66,66';   // --color-grey-d (#424242)
     const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function rng(seed) {
@@ -609,22 +610,89 @@ document.addEventListener('DOMContentLoaded', () => {
       cx.fill();
     }
 
+    // Vykreslení 4 ostrých "L" crop marks kolem hlavní herní plochy
+    function drawCropMarks(cx, z, sc) {
+      const len = Math.round(18 * sc);
+      cx.save();
+      cx.strokeStyle = 'rgba(' + GREY_D + ', 0.9)';
+      cx.lineWidth = 1;
+      cx.beginPath();
+      // Top-Left
+      cx.moveTo(z.x0, z.y0 + len);
+      cx.lineTo(z.x0, z.y0);
+      cx.lineTo(z.x0 + len, z.y0);
+      // Top-Right
+      cx.moveTo(z.x1 - len, z.y0);
+      cx.lineTo(z.x1, z.y0);
+      cx.lineTo(z.x1, z.y0 + len);
+      // Bottom-Left
+      cx.moveTo(z.x0, z.y1 - len);
+      cx.lineTo(z.x0, z.y1);
+      cx.lineTo(z.x0 + len, z.y1);
+      // Bottom-Right
+      cx.moveTo(z.x1 - len, z.y1);
+      cx.lineTo(z.x1, z.y1);
+      cx.lineTo(z.x1, z.y1 - len);
+      cx.stroke();
+      cx.restore();
+    }
+
     function flowPrep(W, H, cv) {
       const mode = (cv && cv.dataset.case) || 'free';
-      const hz = W >= H * 1.15;
+      const zoneType = (cv && cv.dataset.zone) || 'right';
+      const isDesktop = W >= 960;
+      const hz = isDesktop || W >= H * 1.15;
       const R = rng(23);
-      const sc = Math.max(0.7, Math.min(1.6, Math.min(W, H) / 420));
-      function P(u, v) {
-        return hz ? [W * (0.05 + u * 0.9), H * (0.14 + v * 0.72)] : [W * (0.12 + v * 0.76), H * (0.05 + u * 0.9)];
+
+      // Definice hlavní herní plochy (z) uvnitř full-bleed canvasu
+      let z;
+      if (isDesktop) {
+        const padR = Math.max(88, W * 0.065);
+        const boxW = zoneType === 'right-wide'
+          ? Math.min(780, W * 0.48)
+          : Math.min(582, W * 0.40);
+        const boxH = zoneType === 'right-wide'
+          ? Math.min(360, H * 0.44)
+          : Math.min(448, H * 0.52);
+        const x1 = W - padR;
+        const x0 = x1 - boxW;
+        const y0 = (H - boxH) * 0.48;
+        const y1 = y0 + boxH;
+        z = { x0, y0, x1, y1, w: boxW, h: boxH };
+      } else {
+        // Mobil / Tablet: hlavní zóna pod nadpisem
+        const padX = Math.max(20, W * 0.06);
+        const x0 = padX;
+        const x1 = W - padX;
+        const y0 = H * 0.36;
+        const y1 = H * 0.86;
+        z = { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
       }
-      const N = { M: [0.04, 0.5], R: [0.27, 0.5], V0: [0.52, 0.16], V1: [0.52, 0.5], V2: [0.52, 0.84] };
+
+      const sc = Math.max(0.72, Math.min(1.35, Math.min(z.w, z.h) / 380));
+
+      // Mapování lokálních souřadnic (0..1) do hlavní herní zóny (z)
+      function P(u, v) {
+        return hz
+          ? [z.x0 + z.w * (0.06 + u * 0.88), z.y0 + z.h * (0.14 + v * 0.72)]
+          : [z.x0 + z.w * (0.14 + v * 0.72), z.y0 + z.h * (0.06 + u * 0.88)];
+      }
+
+      const N = {
+        M: [0.04, 0.5],
+        R: [0.28, 0.5],
+        V0: [0.54, 0.16],
+        V1: [0.54, 0.5],
+        V2: [0.54, 0.84]
+      };
       const tv = [0.04, 0.22, 0.4, 0.6, 0.78, 0.96];
       tv.forEach((v, i) => {
-        N['T' + i] = [0.8, v];
-        N['O' + i] = [1.04, v];
+        N['T' + i] = [0.84, v];
       });
+
       const E = [];
       const EI = {};
+
       function edge(a, b) {
         const A = N[a], B = N[b], um = (A[0] + B[0]) / 2, pts = [];
         let len = 0;
@@ -639,11 +707,27 @@ document.addEventListener('DOMContentLoaded', () => {
         EI[a + '-' + b] = E.length;
         E.push({ a, b, pts, len });
       }
+
       edge('M', 'R');
       ['V0', 'V1', 'V2'].forEach((v) => edge('R', v));
       const VT = { V0: [0, 1, 2], V1: [2, 3], V2: [3, 4, 5] };
       Object.keys(VT).forEach((v) => VT[v].forEach((t) => edge(v, 'T' + t)));
-      for (let i = 0; i < 6; i++) edge('T' + i, 'O' + i);
+
+      // Přívodní a výstupní linky vytažené až do krajů viewportu (tlumené pod textem)
+      const leadIn = [];
+      const mPos = P(N.M[0], N.M[1]);
+      if (hz) {
+        leadIn.push([0, mPos[1]], [z.x0, mPos[1]], mPos);
+      } else {
+        leadIn.push([mPos[0], 0], [mPos[0], z.y0], mPos);
+      }
+
+      const leadOuts = tv.map((v, i) => {
+        const tPos = P(0.84, v);
+        return hz
+          ? [tPos, [z.x1, tPos[1]], [W, tPos[1]]]
+          : [tPos, [tPos[0], z.y1], [tPos[0], H]];
+      });
 
       function at(e, s) {
         const f = Math.max(0, Math.min(0.9999, s)) * 24;
@@ -653,17 +737,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const st = {
         nl: !!(cv && cv.dataset.labels === '0'),
-        mode, hz, sc, P, N, E, EI, at, R,
+        mode, hz, sc, z, P, N, E, EI, at, R,
+        leadIn, leadOuts,
         ps: [], clotS: 0.62, stallS: 0.6, clk: 0, last: null,
-        speed: Math.max(W, H) / 5200
+        speed: Math.max(z.w, z.h) / 5000
       };
-      st.good = [EI['M-R'], EI['R-V1'], EI['V1-T3'], EI['T3-O3']];
+      st.good = [EI['M-R'], EI['R-V1'], EI['V1-T3']];
 
       function route() {
         const v = ['V0', 'V1', 'V2'][Math.floor(R() * 3)];
         const ts = VT[v];
         const t = ts[Math.floor(R() * ts.length)];
-        return [EI['M-R'], EI['R-' + v], EI[v + '-T' + t], EI['T' + t + '-O' + t]];
+        return [EI['M-R'], EI['R-' + v], EI[v + '-T' + t]];
       }
 
       st.newHot = function (h) {
@@ -680,9 +765,9 @@ document.addEventListener('DOMContentLoaded', () => {
         p.k = 0; p.s = warm ? R() : 0; p.sp = 0.7 + R() * 0.6; p.q = R(); p.st = 'go'; p.life = 0;
         p.pass = mode === 'clot' ? R() < 0.18 : mode === 'loop' ? R() < 0.2 : mode === 'one' ? R() < 0.12 : mode === 'scatter' ? R() < 0.14 : mode === 'stall' ? R() < 0.1 : mode === 'astray' ? R() < 0.12 : true;
         p.derail = mode === 'fog' && !p.good && R() < 0.75;
-        p.dk = 1 + Math.floor(R() * 3);
+        p.dk = 1 + Math.floor(R() * 2);
         p.ds = 0.15 + R() * 0.7;
-        if (warm) p.k = Math.floor(R() * 4);
+        if (warm) p.k = Math.floor(R() * 3);
       };
 
       for (let j = 0; j < 150; j++) { const p = {}; st.spawn(p, true); st.ps.push(p); }
@@ -725,6 +810,7 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
         const e = E[p.r[p.k]];
+        if (!e) { st.spawn(p); return; }
         let mult = 1;
         const s0 = p.s;
         if (m === 'one' && p.k === 0) mult = 1 - 0.35 * p.s;
@@ -774,7 +860,19 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
           }
           if (m === 'loop' && p.k === 2 && !p.pass) { p.st = 'orbit'; p.ang = R() * 6.28; p.life = 2500 + R() * 3000; p.c = E[p.r[1]].b; return; }
-          if (p.k >= p.r.length) st.spawn(p);
+          if (p.k >= p.r.length) {
+            // Po průchodu Týmem částice pokračují ven do pravého okraje
+            const lastEdge = E[p.r[p.r.length - 1]];
+            const exitPt = lastEdge.pts[lastEdge.pts.length - 1];
+            const vOut = st.speed * p.sp * 1.1;
+            p.st = 'off';
+            p.x = exitPt[0];
+            p.y = exitPt[1];
+            p.vx = st.hz ? vOut : 0;
+            p.vy = st.hz ? 0 : vOut;
+            p.g = 0;
+            p.life = p.L0 = 1600 + R() * 800;
+          }
         }
       });
     }
@@ -784,9 +882,11 @@ document.addEventListener('DOMContentLoaded', () => {
       st.last = t;
       if (dt) flowStep(st, dt);
       cx.clearRect(0, 0, W, H);
-      const sc = st.sc, m = st.mode, E = st.E, N = st.N, P = st.P, pul = 0.5 + 0.5 * Math.sin(st.clk * 0.003);
+      const sc = st.sc, m = st.mode, E = st.E, N = st.N, P = st.P, z = st.z;
+      const pul = 0.5 + 0.5 * Math.sin(st.clk * 0.003);
       function np(k) { return P(N[k][0], N[k][1]); }
 
+      // 1. Zář v aktivní zóně
       if (m === 'clot') { const c = st.at(E[0], st.clotS); glow(cx, c[0], c[1], 140 * sc * (1 + 0.08 * pul), RED, 0.18); }
       if (m === 'loop') { const v = np('V1'); glow(cx, v[0], v[1], 260 * sc, RED, 0.10); }
       if (m === 'one') { const r = np('R'); glow(cx, r[0], r[1], 240 * sc * (1 + 0.1 * pul), RED, 0.17); }
@@ -795,6 +895,42 @@ document.addEventListener('DOMContentLoaded', () => {
       if (m === 'astray') { ['V0', 'V1', 'V2'].forEach((k) => { const v = np(k); glow(cx, v[0], v[1], 120 * sc, RED, 0.07); }); }
       if (m === 'scatter') { ['V0', 'V1', 'V2'].forEach((k) => { const v = np(k); glow(cx, v[0], v[1], 150 * sc * (1 + 0.08 * pul), RED, 0.09); }); }
       if (m === 'stall') { const sv = st.at(E[st.EI['V1-T3']], st.stallS); glow(cx, sv[0], sv[1], 300 * sc * (1 + 0.06 * pul), RED, 0.11); }
+
+      // 2. Tlumené přívodní a výstupní linky až do okrajů obrazovky (pod textem ztlumené)
+      cx.save();
+      cx.lineCap = 'round';
+      cx.lineWidth = 1;
+
+      // Přívod k Majiteli (M) zleva / shora
+      const inGrad = st.hz
+        ? cx.createLinearGradient(0, 0, z.x0, 0)
+        : cx.createLinearGradient(0, 0, 0, z.y0);
+      inGrad.addColorStop(0, 'rgba(' + CREAM + ', 0.02)');
+      inGrad.addColorStop(0.7, 'rgba(' + CREAM + ', 0.06)');
+      inGrad.addColorStop(1, 'rgba(' + CREAM + ', 0.18)');
+      cx.strokeStyle = inGrad;
+      cx.beginPath();
+      cx.moveTo(st.leadIn[0][0], st.leadIn[0][1]);
+      cx.lineTo(st.leadIn[2][0], st.leadIn[2][1]);
+      cx.stroke();
+
+      // Výstupy z Týmu (T0-T5) doprava / dolů
+      const outGrad = st.hz
+        ? cx.createLinearGradient(z.x1, 0, W, 0)
+        : cx.createLinearGradient(0, z.y1, 0, H);
+      outGrad.addColorStop(0, 'rgba(' + CREAM + ', 0.14)');
+      outGrad.addColorStop(1, 'rgba(' + CREAM + ', 0.02)');
+      cx.strokeStyle = outGrad;
+      st.leadOuts.forEach((pts) => {
+        cx.beginPath();
+        cx.moveTo(pts[0][0], pts[0][1]);
+        cx.lineTo(pts[2][0], pts[2][1]);
+        cx.stroke();
+      });
+      cx.restore();
+
+      // 3. "L" crop marks vymezující hlavní herní plochu
+      drawCropMarks(cx, z, sc);
 
       function weak(e) {
         if (m === 'clot') return e !== E[0];
@@ -806,10 +942,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return false;
       }
 
+      // 4. Vnitřní hrany v herní zóně
       cx.lineCap = 'round';
       E.forEach((e, ei) => {
         const wk = weak(e), thick = (m === 'one' && e === E[0]) || (m === 'fog' && st.good.indexOf(ei) > -1);
-        cx.strokeStyle = 'rgba(' + CREAM + ',' + (wk ? 0.08 : thick ? 0.3 : 0.2) + ')';
+        cx.strokeStyle = 'rgba(' + CREAM + ',' + (wk ? 0.08 : thick ? 0.3 : 0.22) + ')';
         cx.lineWidth = (thick ? 2.4 : 1) * Math.max(1, sc * 0.9);
         cx.beginPath();
         e.pts.forEach((p, i) => (i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])));
@@ -828,12 +965,12 @@ document.addEventListener('DOMContentLoaded', () => {
         cx.stroke();
       }
 
+      // 5. Uzly
       Object.keys(N).forEach((k) => {
-        if (k.charAt(0) === 'O') return;
         const p = np(k), r = (k === 'M' || k === 'R' ? 4.2 : 3.2) * sc;
         const dim = (m === 'clot' && k !== 'M') || ((m === 'loop' || m === 'scatter' || m === 'stall' || m === 'astray') && k.charAt(0) === 'T') || (m === 'one' && k !== 'M' && k !== 'R');
         cx.fillStyle = '#070505';
-        cx.strokeStyle = 'rgba(' + CREAM + ',' + (dim ? 0.18 : 0.5) + ')';
+        cx.strokeStyle = 'rgba(' + CREAM + ',' + (dim ? 0.18 : 0.55) + ')';
         cx.lineWidth = 1.2;
         cx.beginPath();
         cx.arc(p[0], p[1], r, 0, 6.283);
@@ -841,6 +978,7 @@ document.addEventListener('DOMContentLoaded', () => {
         cx.stroke();
       });
 
+      // 6. Částice (mimo hlavní herní zónu ztlumené pod textem)
       cx.save();
       cx.globalCompositeOperation = 'lighter';
       st.ps.forEach((p) => {
@@ -858,8 +996,15 @@ document.addEventListener('DOMContentLoaded', () => {
             pos = [pos[0] + Math.sin(st.clk * 0.01 + p.q * 50) * 1.2 * sc, pos[1] + Math.cos(st.clk * 0.012 + p.q * 30) * 1.2 * sc];
           }
         }
+
+        // Ztlumení částic, které vyletěly mimo "L" rámeček pod nadpis sekce
+        const insideZone = pos[0] >= z.x0 && pos[0] <= z.x1 && pos[1] >= z.y0 && pos[1] <= z.y1;
+        const zoneFade = insideZone ? 1.0 : 0.30;
+
         const down = (m === 'clot' && p.k > 0) || (m === 'loop' && p.k > 1 && p.st === 'go') || (m === 'one' && p.k > 0 && p.st === 'go') || (m === 'scatter' && p.k > 1 && p.st === 'go') || (m === 'stall' && p.k > 2 && p.st === 'go');
-        const a = down ? 0.42 : p.st === 'off' ? (m === 'astray' ? 0.9 * Math.min(1, 2.2 * Math.max(0, p.life / p.L0)) : 0.85 * Math.max(0, p.life / p.L0)) : 0.9;
+        const baseA = down ? 0.42 : p.st === 'off' ? (m === 'astray' ? 0.9 * Math.min(1, 2.2 * Math.max(0, p.life / p.L0)) : 0.85 * Math.max(0, p.life / p.L0)) : 0.9;
+        const a = baseA * zoneFade;
+
         if (p.st === 'off') {
           const vl = Math.hypot(p.vx, p.vy) || 1, tl = (m === 'astray' ? 34 : 18) * sc;
           cx.strokeStyle = 'rgba(' + RED_L + ',' + (a * (m === 'astray' ? 0.55 : 0.35)).toFixed(3) + ')';
@@ -873,7 +1018,7 @@ document.addEventListener('DOMContentLoaded', () => {
         cx.beginPath();
         cx.arc(pos[0], pos[1], 5.5 * sc, 0, 6.283);
         cx.fill();
-        cx.strokeStyle = 'rgba(' + RED_L + ',' + a.toFixed(3) + ')';
+        cx.fillStyle = 'rgba(' + RED_L + ',' + a.toFixed(3) + ')';
         cx.beginPath();
         cx.arc(pos[0], pos[1], 1.6 * sc, 0, 6.283);
         cx.fill();
@@ -882,7 +1027,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       st.bursts.forEach((b) => {
         const k = b.age / b.life, rr = (3 + 16 * k) * sc, a = (1 - k) * 0.5;
-        cx.fillStyle = 'rgba(' + RED + ',' + a.toFixed(3) + ')';
+        cx.strokeStyle = 'rgba(' + RED + ',' + a.toFixed(3) + ')';
         cx.lineWidth = 1;
         cx.beginPath();
         cx.arc(b.x, b.y, rr, 0, 6.283);
@@ -930,10 +1075,11 @@ document.addEventListener('DOMContentLoaded', () => {
         cx.restore();
       }
 
+      // 7. Popisky uzlů
       if (st.nl) return;
-      const isNarrow = W < 620;
-      const fontPx = isNarrow ? 15 : Math.round(11 * Math.max(1, sc * 0.85));
-      cx.fillStyle = 'rgba(' + CREAM + ',0.72)';
+      const isNarrow = z.w < 460;
+      const fontPx = isNarrow ? 12 : Math.round(11 * Math.max(1, sc * 0.95));
+      cx.fillStyle = 'rgba(' + CREAM + ',0.78)';
       cx.font = fontPx + 'px "Geist Mono", ui-monospace, monospace';
       const q = m === 'one' ? ' ?' : '';
       const L = [['M', 'MAJITEL'], ['R', 'ŘEDITEL'], ['V2', 'VEDENÍ' + q], ['T5', 'TÝM' + q]];
@@ -941,10 +1087,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const p = np(l[0]);
         if (st.hz) {
           cx.textAlign = 'center';
-          cx.fillText(l[1], p[0], p[1] + (m === 'one' && l[0] === 'R' ? -58 : l[0] === 'V2' ? 40 : 22) * sc);
+          cx.fillText(l[1], p[0], p[1] + (m === 'one' && l[0] === 'R' ? -54 : l[0] === 'V2' ? 38 : 22) * sc);
         } else {
           cx.textAlign = 'left';
-          cx.fillText(l[1], p[0] + (m === 'one' && l[0] === 'R' ? 48 : 14) * sc, p[1] + 5);
+          cx.fillText(l[1], p[0] + (m === 'one' && l[0] === 'R' ? 44 : 14) * sc, p[1] + 4);
         }
       });
     }
@@ -958,7 +1104,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const it = { cv, cx: cv.getContext('2d'), lib, W: 1, H: 1, s: null, on: true, t0: 4200 };
       function size() {
         const r = cv.getBoundingClientRect();
-        const q = Math.min(window.devicePixelRatio || 1, 1.5);
+        // Oprava ostrosti: DPR až 2 místo 1.5
+        const q = Math.min(window.devicePixelRatio || 1, 2);
         it.W = Math.max(2, Math.round(r.width * q));
         it.H = Math.max(2, Math.round(r.height * q));
         cv.width = it.W;

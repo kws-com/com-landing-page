@@ -1485,16 +1485,20 @@ canvas.viz {
   border-bottom: 2px solid var(--color-grey-d);
   border-radius: 0;
   padding: 14px 24px;
-  font-family: var(--font-header);
+  font-family: var(--font-body);
   font-weight: 400;
   font-size: 14px;
-  letter-spacing: 0.56px;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--color-white);
   transition: border-color 0.15s ease-in-out;
 }
 
 .callback-input::placeholder {
+  font-family: var(--font-header);
+  font-size: 14px;
+  letter-spacing: 0.56px;
+  text-transform: uppercase;
   color: var(--color-grey-d);
 }
 
@@ -1522,6 +1526,13 @@ canvas.viz {
   margin: 0;
 }
 
+.callback-alt > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  line-height: 1;
+}
+
 .callback-alt {
   display: flex;
   flex-wrap: wrap;
@@ -1532,7 +1543,6 @@ canvas.viz {
 
 .callback-alt a,
 .callback-alt button {
-  min-height: 24px;
   padding: 0;
   border: none;
   background: none;

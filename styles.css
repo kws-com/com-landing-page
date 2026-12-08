@@ -6,6 +6,9 @@
   --color-grey-l: #E8E5E0;
   --color-white: #FFFFFF;
   --color-line: #424242;
+  --focus: #9EC4FA;
+  --slide-duration: 0.4s;
+  --flow-pad: max(24px, calc((100vw - 760px) / 2));
 
   --accent-d: #910606;
   --accent-d-40: rgba(145, 6, 6, 0.40);
@@ -31,6 +34,82 @@ html, body {
   color: var(--color-grey-l);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
+}
+
+@supports (overflow: clip) {
+  body {
+    overflow: clip; /* nejde ani programově scrollovat (focus, #hash, hledání na stránce) */
+  }
+}
+
+/* Focus: hranatý, 2 px */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.lp-section:focus,
+.lp-section:focus-visible {
+  outline: none;
+}
+
+/* zaoblené prvky: ring musí být hranatý, outline by sledoval border-radius */
+.pill-btn,
+.quote-dot {
+  position: relative;
+}
+
+.pill-btn:focus-visible,
+.quote-dot:focus-visible {
+  outline: none;
+}
+
+.pill-btn:focus-visible::after,
+.quote-dot:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border: 2px solid var(--focus);
+  border-radius: 0;
+  pointer-events: none;
+}
+
+.quote-dot:focus-visible::after {
+  inset: -5px;
+}
+
+.skip-links {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  transform: translateY(-200%);
+}
+
+.skip-links:focus-within {
+  transform: none;
+}
+
+.skip-links a {
+  padding: 8px 16px;
+  background: var(--color-black);
+  border: 2px solid var(--color-line);
+  font-family: var(--font-header);
+  font-size: 14px;
+  letter-spacing: 0.16px;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+@media (hover: hover) {
+  .skip-links a:hover {
+    background-color: var(--accent-d-40);
+  }
 }
 
 ::selection {
@@ -437,8 +516,10 @@ body.is-opona .next-section-cue {
 }
 
 /* hover jako ANSI invert: fg červená, bg tmavě červená 40 %, žádný padding */
-.legal-line a:hover {
-  background-color: var(--accent-d-40);
+@media (hover: hover) {
+  .legal-line a:hover {
+    background-color: var(--accent-d-40);
+  }
 }
 
 .legal-footer {
@@ -512,7 +593,7 @@ body.is-opona .legal-footer {
   z-index: 10;
   width: 100%;
   will-change: transform;
-  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--slide-duration) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .lp-section {
@@ -729,6 +810,13 @@ body.is-opona .legal-footer {
 
 .pain-panel-inner {
   overflow: hidden;
+  visibility: hidden;
+  transition: visibility 0s linear 0.28s;
+}
+
+.pain-item.is-open .pain-panel-inner {
+  visibility: visible;
+  transition-delay: 0s;
 }
 
 .pain-panel-inner p {
@@ -1213,6 +1301,7 @@ canvas.viz {
 
 .contact-left,
 .contact-right {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 44px;
@@ -1243,6 +1332,7 @@ canvas.viz {
 
 .person-details {
   flex: 1;
+  min-width: 0;
   background: rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -1291,8 +1381,10 @@ canvas.viz {
   color: var(--accent);
 }
 
-.person-link:hover {
-  background-color: var(--accent-d-40);
+@media (hover: hover) {
+  .person-link:hover {
+    background-color: var(--accent-d-40);
+  }
 }
 
 .callback-form {
@@ -1340,7 +1432,6 @@ canvas.viz {
 }
 
 .callback-input:focus {
-  outline: none;
   border-bottom-color: var(--accent-l);
 }
 
@@ -1405,6 +1496,7 @@ canvas.viz {
 .member-card {
   display: flex;
   align-items: stretch;
+  min-width: 0;
 }
 
 .member-photo {
@@ -1428,6 +1520,8 @@ canvas.viz {
 
 .member-info {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -1548,7 +1642,47 @@ canvas.viz {
   }
 }
 
-@media (max-width: 960px) {
+/* ------------------------------------------------------------------------
+   Reduced motion (desktopový slide režim): bez švihu, sekce se prolínají
+   ------------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  .sections-track {
+    transition: none;
+    transform: none !important;
+    height: 100dvh;
+  }
+
+  .lp-section {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+  }
+
+  .lp-section.is-current {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.3s ease, visibility 0s;
+  }
+
+  .pain-panel {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   FLOW: nativní scroll pro úzké NEBO nízké okno (zoom, malé notebooky, telefony).
+   Dotaz musí odpovídat FLOW_QUERY v app.js.
+   ------------------------------------------------------------------------ */
+@media (max-width: 960px),
+       (max-width: 1100px) and (max-height: 1300px),
+       (max-width: 1140px) and (max-height: 960px),
+       (max-width: 1180px) and (max-height: 870px),
+       (max-width: 1230px) and (max-height: 790px),
+       (max-width: 1280px) and (max-height: 710px),
+       (min-width: 1281px) and (max-height: 750px) {
   html, body {
     height: auto;
     min-height: 100dvh;
@@ -1559,13 +1693,16 @@ canvas.viz {
   .sections-track {
     transform: none !important;
     transition: none;
+    height: auto;
   }
 
   .lp-section {
     position: relative;
+    opacity: 1;
+    visibility: visible;
     height: auto;
     min-height: auto;
-    padding: 64px 24px;
+    padding: 64px var(--flow-pad);
     overflow-x: clip;
     overflow-y: visible;
     justify-content: flex-start;
@@ -1576,6 +1713,8 @@ canvas.viz {
     min-height: 100dvh;
     padding-top: 48px;
     padding-bottom: 36px;
+    padding-left: max(24px, calc((100vw - 1100px) / 2));
+    padding-right: max(24px, calc((100vw - 1100px) / 2));
     justify-content: space-between;
   }
 
@@ -1631,20 +1770,79 @@ canvas.viz {
         height: 180px;
     }
 
+    /* citát nahoře, pod ním [<] tečky [>] — šipky mají dotykový cíl 44 px a nic nepřeteče */
     .quote-carousel-wrap {
         max-width: 100%;
-    }
-
-    .quote-controls-row {
-        min-height: 4.2em;
+        margin-left: 0;
+        display: grid;
+        grid-template-columns: 44px 1fr 44px;
         align-items: center;
         gap: 12px;
     }
 
+    .quote-controls-row {
+        display: contents;
+    }
+
     .quote-copy {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        min-height: calc(1.3em * 3);
+        display: flex;
+        align-items: center;
+        justify-content: center;
         white-space: normal;
         font-size: clamp(16px, 4.2vw, 20px);
         letter-spacing: 0.32px;
+    }
+
+    #quote-prev { grid-column: 1; grid-row: 2; }
+    #quote-next { grid-column: 3; grid-row: 2; }
+
+    .quote-pagination {
+        grid-column: 2;
+        grid-row: 2;
+        justify-content: center;
+    }
+
+    .quote-arrow-btn {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+    }
+
+    /* dotykové cíle >= 44 px */
+    .scroll-down-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    .pill-btn--sm {
+        min-height: 44px;
+    }
+
+    .person-link {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        overflow-wrap: anywhere;
+    }
+
+    .mobile-legal-footer a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    /* hlavička se vejde i na 320 px */
+    .brand-wordmark {
+        white-space: nowrap;
+        font-size: clamp(11px, 3.4vw, 16px);
+    }
+
+    .chrome-header .pill-btn {
+        padding: 0 clamp(12px, 3.6vw, 24px);
+        font-size: clamp(12px, 3.4vw, 16px);
     }
 
   .pain-trigger {
@@ -1664,6 +1862,7 @@ canvas.viz {
     width: 100%;
     max-width: 100%;
     aspect-ratio: 4 / 3;
+    max-height: 360px;
   }
 
   .person-details {
@@ -1683,6 +1882,16 @@ canvas.viz {
 
   .mobile-legal-footer .sep {
     display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .member-photo {
+    width: 96px;
+  }
+
+  .member-name {
+    font-size: 16px;
   }
 }
 

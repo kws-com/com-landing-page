@@ -3,10 +3,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const sections = Array.from(document.querySelectorAll('.lp-section'));
   const railLabelEl = document.getElementById('rail-section-name');
   const railNodes = Array.from(document.querySelectorAll('.rail-node'));
-  const lastSectionEl = document.getElementById('opona');
+  const lastSectionEl = sections[sections.length - 1];
 
   let activeSection = 0;
-  let isLocked = false;
   let heroMixTarget = 1.0;
 
   const svgCache = new Map();
@@ -24,6 +23,8 @@ document.addEventListener('DOMContentLoaded', () => {
       svg.removeAttribute('width');
       svg.removeAttribute('height');
       svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('focusable', 'false');
 
       svg.querySelectorAll('[fill]').forEach((el) => {
         const val = el.getAttribute('fill');
@@ -92,143 +93,230 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
   let targetPose = { ...DODECA_STATES[0] };
 
-  const mobileQuery = window.matchMedia('(max-width: 960px)');
+  // Flow režim (nativní scroll): úzké NEBO nízké okno. Musí odpovídat @media bloku "FLOW" ve styles.css.
+  const FLOW_QUERY = [
+    '(max-width: 960px)',
+    '(max-width: 1100px) and (max-height: 1300px)',
+    '(max-width: 1140px) and (max-height: 960px)',
+    '(max-width: 1180px) and (max-height: 870px)',
+    '(max-width: 1230px) and (max-height: 790px)',
+    '(max-width: 1280px) and (max-height: 710px)',
+    '(min-width: 1281px) and (max-height: 750px)'
+  ].join(', ');
+  const mobileQuery = window.matchMedia(FLOW_QUERY);
   const isMobileFlow = () => mobileQuery.matches;
+  const rmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  function navigateTo(index) {
-    const clamped = Math.max(0, Math.min(sections.length - 1, index));
-    if (isMobileFlow()) {
-      const targetEl = sections[clamped];
-      if (targetEl) {
-        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-      return;
-    }
-    if (isLocked) return;
+  const chromeEl = document.getElementById('frame-chrome');
+  const lastIndex = sections.length - 1;
+  const hashes = sections.map((s) => s.dataset.hash || '');
+  const poseFor = (idx) => ({ ...DODECA_STATES[rmQuery.matches ? 0 : idx] });
 
-    isLocked = true;
-    activeSection = clamped;
-    heroMixTarget = activeSection === 0 ? 1.0 : 0.0;
-    targetPose = { ...DODECA_STATES[activeSection] };
-
-    track.style.transform = `translate3d(0, -${activeSection * 100}dvh, 0)`;
-
-    document.body.classList.toggle('is-hero', activeSection === 0);
-    document.body.classList.toggle('is-opona', activeSection === sections.length - 1);
-
-    const railText = sections[activeSection]?.dataset.railLabel || '';
-    if (railText) {
-      railLabelEl.textContent = railText;
-    }
-
-    railNodes.forEach((node) => {
-      const nodeTarget = Number(node.dataset.goto);
-      const isCurrent = nodeTarget === activeSection;
-      node.classList.toggle('is-active', isCurrent);
-      if (isCurrent) {
-        node.setAttribute('aria-current', 'step');
-      } else {
-        node.removeAttribute('aria-current');
-      }
-    });
-
-    window.setTimeout(() => {
-      isLocked = false;
-    }, 760);
+  function setHash(idx) {
+    const h = hashes[idx] ? '#' + hashes[idx] : '';
+    if (location.hash === h) return;
+    try {
+      history.replaceState(null, '', h || location.pathname + location.search);
+    } catch {}
   }
 
-   // Sync topbar visibility & 3D dodecahedron state during native scroll on mobile/tablet
-   if ('IntersectionObserver' in window) {
-     const sectionObserver = new IntersectionObserver(
-       (entries) => {
-         if (!isMobileFlow()) return;
-         entries.forEach((entry) => {
-           if (entry.isIntersecting) {
-             const idx = Number(entry.target.dataset.index || 0);
-             activeSection = idx;
-             heroMixTarget = idx === 0 ? 1.0 : 0.0;
-             targetPose = { ...DODECA_STATES[idx] };
-             document.body.classList.toggle('is-hero', idx === 0);
-             document.body.classList.toggle('is-opona', idx === sections.length - 1);
-           }
-         });
-       },
-       { threshold: 0.35 }
-     );
-     sections.forEach((sec) => sectionObserver.observe(sec));
-   }
-     mobileQuery.addEventListener('change', (e) => {
-     if (e.matches) {
-       track.style.transform = '';
-     } else {
-       navigateTo(activeSection);
-     }
-   });
+  // Společný stav pro desktop i flow: třídy, popisek, kuličky, inert, hash, 3D pozice
+  function applyActive(idx, updateHash = true) {
+    activeSection = idx;
+    heroMixTarget = idx === 0 ? 1.0 : 0.0;
+    targetPose = poseFor(idx);
+
+    document.body.classList.toggle('is-hero', idx === 0);
+    document.body.classList.toggle('is-opona', idx === lastIndex);
+
+    const railText = sections[idx]?.dataset.railLabel || '';
+    if (railText) railLabelEl.textContent = railText;
+
+    railNodes.forEach((node) => {
+      const isCurrent = Number(node.dataset.goto) === idx;
+      node.classList.toggle('is-active', isCurrent);
+      if (isCurrent) node.setAttribute('aria-current', 'step');
+      else node.removeAttribute('aria-current');
+    });
+
+    const flow = isMobileFlow();
+    sections.forEach((s, i) => {
+      s.classList.toggle('is-current', i === idx);
+      s.inert = !flow && i !== idx; // mimo obrazovku nejde tabovat ani číst čtečkou
+    });
+    chromeEl.inert = idx === 0;      // na hero je chrome neviditelný => i nedostupný
+
+    if (updateHash) setHash(idx);
+  }
+
+  function navigateTo(index, opts = {}) {
+    const idx = Math.max(0, Math.min(lastIndex, index));
+    if (isMobileFlow()) {
+      sections[idx].scrollIntoView({ behavior: rmQuery.matches || opts.instant ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
+    if (idx === activeSection && !opts.instant && !opts.focus) return;
+
+    if (opts.instant) track.style.transition = 'none';
+    track.style.transform = `translate3d(0, -${idx * 100}dvh, 0)`;
+    if (opts.instant) {
+      void track.offsetHeight;
+      track.style.transition = '';
+    }
+    applyActive(idx, !opts.noHash);
+
+    // fokus nesmí zůstat v sekci/chromu, která se právě stala inert
+    const ae = document.activeElement;
+    if (opts.focus || (ae && ae.closest && ae.closest('[inert]'))) {
+      sections[idx].focus({ preventScroll: true });
+    }
+  }
+
+  // Vstup se bere hned; jen minimální prodleva proti dvojitému spuštění jedním gestem
+  const NAV_COOLDOWN = 120;
+  let lastNavAt = 0;
+  function navStep(dir, cooldown = NAV_COOLDOWN) {
+    const now = performance.now();
+    if (now - lastNavAt < cooldown) return;
+    lastNavAt = now;
+    navigateTo(activeSection + dir);
+  }
+
+  // Sync stavu při nativním scrollu (flow režim): aktivní je sekce, která protíná střed okna
+  if ('IntersectionObserver' in window) {
+    const sectionObserver = new IntersectionObserver(
+      (entries) => {
+        if (!isMobileFlow()) return;
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) applyActive(Number(entry.target.dataset.index || 0));
+        });
+      },
+      { rootMargin: '-45% 0px -45% 0px', threshold: 0 }
+    );
+    sections.forEach((sec) => sectionObserver.observe(sec));
+  }
+
+  mobileQuery.addEventListener('change', (e) => {
+    if (e.matches) {
+      track.style.transform = '';
+      sections.forEach((s) => { s.inert = false; });
+    } else {
+      window.scrollTo(0, 0);
+      navigateTo(activeSection, { instant: true, noHash: true });
+    }
+  });
+
+  rmQuery.addEventListener('change', () => { targetPose = poseFor(activeSection); });
+
+  // --- Kolečko: jedno gesto = jeden krok; setrvačnost (klesající delty) se ignoruje
+  const WHEEL_THRESHOLD = 25;
+  const GESTURE_GAP = 70;
+  let lastWheelAt = 0;
+  let lastWheelAbs = 0;
 
   window.addEventListener('wheel', (e) => {
     if (isMobileFlow()) return;
     if (e.ctrlKey || e.metaKey) return; // nativní zoom (ctrl+kolečko, pinch)
-    if (Math.abs(e.deltaY) < 25) return;
 
-    if (activeSection === sections.length - 1 && lastSectionEl) {
+    const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? window.innerHeight : 1; // Firefox: řádky
+    const dy = e.deltaY * unit;
+    const abs = Math.abs(dy);
+    const now = performance.now();
+    const fresh = now - lastWheelAt > GESTURE_GAP || abs > lastWheelAbs * 1.8 + 10;
+    lastWheelAt = now;
+    lastWheelAbs = abs;
+
+    if (activeSection === lastIndex && lastSectionEl) {
       const canScrollDown =
         lastSectionEl.scrollTop + lastSectionEl.clientHeight < lastSectionEl.scrollHeight - 4;
       const canScrollUp = lastSectionEl.scrollTop > 4;
-      if (e.deltaY > 0 && canScrollDown) return;
-      if (e.deltaY < 0 && canScrollUp) return;
+      if (dy > 0 && canScrollDown) return;
+      if (dy < 0 && canScrollUp) return;
     }
 
     e.preventDefault();
-    if (isLocked) return;
-
-    if (e.deltaY > 0) {
-      navigateTo(activeSection + 1);
-    } else {
-      navigateTo(activeSection - 1);
-    }
+    if (abs < WHEEL_THRESHOLD || !fresh) return;
+    navStep(dy > 0 ? 1 : -1);
   }, { passive: false });
 
-  let touchStartY = null;
+  // --- Dotyk (desktopový režim, např. tablet na šířku): swipe přepíná sekce, vnitřní scroll poslední sekce zůstává
+  let touchStart = null;
   window.addEventListener('touchstart', (e) => {
     if (isMobileFlow()) return;
-    touchStartY = e.touches.length > 1 ? null : (e.touches[0]?.clientY ?? null); // pinch není swipe
+    const t = e.touches[0];
+    touchStart = e.touches.length > 1 || !t ? null : { x: t.clientX, y: t.clientY, inner: lastSectionEl.scrollTop };
   }, { passive: true });
 
   window.addEventListener('touchend', (e) => {
-    if (isMobileFlow()) return;
-    if (touchStartY === null) return;
-    const endY = e.changedTouches[0]?.clientY ?? touchStartY;
-    const diff = touchStartY - endY;
-    touchStartY = null;
-
-    if (Math.abs(diff) < 45) return;
-    if (diff > 0) {
-      navigateTo(activeSection + 1);
-    } else {
-      navigateTo(activeSection - 1);
-    }
+    if (isMobileFlow() || !touchStart) return;
+    const t = e.changedTouches[0];
+    const start = touchStart;
+    touchStart = null;
+    if (!t) return;
+    const dy = start.y - t.clientY;
+    const dx = start.x - t.clientX;
+    if (Math.abs(dy) < 45 || Math.abs(dx) > Math.abs(dy)) return;
+    if (activeSection === lastIndex && (dy > 0 || start.inner > 4 || lastSectionEl.scrollTop > 4)) return;
+    navStep(dy > 0 ? 1 : -1);
   }, { passive: true });
 
-  window.addEventListener('keydown', (e) => {
-    if (isMobileFlow()) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  // --- Klávesnice
+  const INTERACTIVE = 'a[href], button, input, select, textarea, summary, [contenteditable], [role="button"], [tabindex]:not([tabindex="-1"])';
+  const isInteractive = (el) => !!(el && el.closest && el.closest(INTERACTIVE));
 
-    if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
-      e.preventDefault();
-      navigateTo(activeSection + 1);
-    } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-      e.preventDefault();
-      navigateTo(activeSection - 1);
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      navigateTo(0);
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      navigateTo(sections.length - 1);
+  window.addEventListener('keydown', (e) => {
+    if (isMobileFlow() || e.defaultPrevented) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const target = e.target;
+    const tag = (target && target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (target && target.isContentEditable)) return;
+
+    let dir = 0;
+    let page = true;
+    switch (e.key) {
+      case ' ':
+        if (isInteractive(target)) return; // mezerník patří tlačítkům a odkazům
+        dir = e.shiftKey ? -1 : 1;
+        break;
+      case 'PageDown': dir = 1; break;
+      case 'PageUp': dir = -1; break;
+      case 'ArrowDown': dir = 1; page = false; break;
+      case 'ArrowUp': dir = -1; page = false; break;
+      case 'Home': e.preventDefault(); navigateTo(0); return;
+      case 'End': e.preventDefault(); navigateTo(lastIndex); return;
+      default: return;
     }
+    e.preventDefault();
+
+    // poslední sekce má vlastní scroll: nejdřív se posouvá obsah, až na okraji se přepne sekce
+    if (activeSection === lastIndex) {
+      const el = lastSectionEl;
+      const canDown = el.scrollTop + el.clientHeight < el.scrollHeight - 4;
+      const canUp = el.scrollTop > 4;
+      if (dir > 0 ? canDown : canUp) {
+        el.scrollBy({ top: dir * (page ? el.clientHeight * 0.85 : 60), behavior: rmQuery.matches ? 'auto' : 'smooth' });
+        return;
+      }
+    }
+    navStep(dir, e.repeat ? 220 : NAV_COOLDOWN);
   });
+
+  // --- Hash = název sekce (levý popisek)
+  const indexFromHash = () => {
+    let h = location.hash.slice(1);
+    try { h = decodeURIComponent(h); } catch {}
+    return h ? hashes.indexOf(h) : -1;
+  };
+
+  window.addEventListener('hashchange', () => {
+    if (isMobileFlow()) return; // flow: scrolluje nativně na #id
+    const i = indexFromHash();
+    if (i >= 0) navigateTo(i, { focus: true, noHash: true });
+  });
+
+  applyActive(0, false);
+  const initialIdx = indexFromHash();
+  if (initialIdx > 0 && !isMobileFlow()) navigateTo(initialIdx, { instant: true, noHash: true });
 
   document.querySelectorAll('[data-goto]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
@@ -288,6 +376,7 @@ document.addEventListener('DOMContentLoaded', () => {
       dot.type = 'button';
       dot.className = 'quote-dot' + (idx === quoteIndex ? ' is-active' : '');
       dot.setAttribute('aria-label', `Citát ${idx + 1}`);
+      dot.setAttribute('aria-current', idx === quoteIndex ? 'true' : 'false');
       dot.addEventListener('click', () => setQuote(idx));
       quoteDotsEl.appendChild(dot);
     });
@@ -543,6 +632,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
           let heroMixCurrent = 1.0;
           let currentPose = { ...DODECA_STATES[0] };
+          let dirty = true;
           const startTime = performance.now();
 
           function resize() {
@@ -552,6 +642,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (canvas.width !== w || canvas.height !== h) {
               canvas.width = w;
               canvas.height = h;
+              dirty = true;
             }
           }
 
@@ -559,17 +650,31 @@ document.addEventListener('DOMContentLoaded', () => {
           window.addEventListener('resize', resize);
 
           function render(now) {
-            heroMixCurrent += (heroMixTarget - heroMixCurrent) * 0.035;
-            currentPose.x += (targetPose.x - currentPose.x) * 0.028;
-            currentPose.y += (targetPose.y - currentPose.y) * 0.028;
-            currentPose.scale += (targetPose.scale - currentPose.scale) * 0.028;
+            const rm = rmQuery.matches;
+            const dMix = heroMixTarget - heroMixCurrent;
+            heroMixCurrent += dMix * 0.035;
+            if (rm) {
+              // reduced motion: žádný pohyb, mění se jen barva; když je ustáleno, nekreslí se
+              currentPose.x = targetPose.x;
+              currentPose.y = targetPose.y;
+              currentPose.scale = targetPose.scale;
+              if (Math.abs(dMix) < 0.002 && !dirty) {
+                requestAnimationFrame(render);
+                return;
+              }
+            } else {
+              currentPose.x += (targetPose.x - currentPose.x) * 0.028;
+              currentPose.y += (targetPose.y - currentPose.y) * 0.028;
+              currentPose.scale += (targetPose.scale - currentPose.scale) * 0.028;
+            }
+            dirty = false;
 
             gl.viewport(0, 0, canvas.width, canvas.height);
             gl.useProgram(program);
             gl.enableVertexAttribArray(posLoc);
             gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
 
-            gl.uniform1f(timeLoc, (now - startTime) * 0.001);
+            gl.uniform1f(timeLoc, rm ? 0 : (now - startTime) * 0.001);
             gl.uniform2f(resLoc, canvas.width, canvas.height);
             gl.uniform1f(heroMixLoc, heroMixCurrent);
             gl.uniform2f(offsetLoc, currentPose.x, currentPose.y);

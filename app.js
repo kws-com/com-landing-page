@@ -405,14 +405,28 @@ document.addEventListener('DOMContentLoaded', () => {
   const contactStatus = document.getElementById('contact-status');
 
   if (contactForm && contactField && contactStatus) {
+    // Formulář otevře výchozí poštovní program: příjemce Silvie, předmět "Ozvěte se mi",
+    // v textu kontakt, který návštěvník vyplnil. Nic se neposílá z webu.
+    const CONTACT_TO = 'silvia.habartova@courtofmoravia.com';
+    const CONTACT_SUBJECT = 'Ozvěte se mi';
+    let contactTimer = 0;
+
     contactForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (!contactField.value.trim()) return;
-      contactField.value = '';
+      const value = contactField.value.trim();
+      if (!value) return;
+
+      const body = 'Dobrý den,\n\nprosím, ozvěte se mi na: ' + value + '\n';
+      window.location.href =
+        'mailto:' + CONTACT_TO +
+        '?subject=' + encodeURIComponent(CONTACT_SUBJECT) +
+        '&body=' + encodeURIComponent(body);
+
       contactStatus.hidden = false;
-      window.setTimeout(() => {
+      window.clearTimeout(contactTimer);
+      contactTimer = window.setTimeout(() => {
         contactStatus.hidden = true;
-      }, 4000);
+      }, 6000);
     });
   }
 

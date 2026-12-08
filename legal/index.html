@@ -1,34 +1,100 @@
 <!DOCTYPE html>
-<html lang="cs">
+<html lang="cs" class="is-legal">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ochrana osobních údajů a cookies | Court of Moravia</title>
   <meta name="description" content="Jak COURT OF MORAVIA s.r.o. zpracovává osobní údaje a proč tento web nepoužívá cookies." />
   <link rel="canonical" href="https://courtofmoravia.com/legal/" />
+  <link rel="icon" href="../public/favicon-96x96.png" type="image/png" sizes="96x96" />
   <link rel="icon" href="../public/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="../public/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@200;300;400;500&family=Geist:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
   <link rel="stylesheet" href="legal.css" />
 </head>
-<body>
-  <div class="legal-wrap">
-    <header class="legal-top">
-      <a href="../">← COURT OF MORAVIA</a>
-      <nav aria-label="Obsah stránky">
-        <a href="#ochrana-udaju">Osobní údaje</a>
-        <a href="#cookies">Cookies</a>
-      </nav>
+<body class="is-legal">
+
+  <nav class="skip-links" aria-label="Rychlé odkazy">
+    <a href="#obsah">Přeskočit na obsah</a>
+    <a href="../#kontakt">Kontakt</a>
+  </nav>
+
+  <div class="backdrop-noise-tint" aria-hidden="true"></div>
+
+  <div class="frame-chrome" id="frame-chrome">
+    <header class="chrome-header">
+      <a class="brand-wordmark" href="../">COURT OF MORAVIA</a>
+      <a class="pill-btn pill-btn--sm pill-btn--white" href="../#kontakt">PROMLUVME SI</a>
     </header>
 
-    <main>
-      <h1>Právní informace</h1>
+    <div class="frame-inner-lines"></div>
+
+    <div class="corner-box corner-box--tl">
+      <span class="corner-tick-v"></span>
+      <span class="corner-tick-h"></span>
+      <a class="corner-svg-slot corner-svg-slot--link" data-corner-slot="A" href="../" aria-label="Court of Moravia – úvodní stránka"></a>
+    </div>
+    <div class="corner-box corner-box--tr">
+      <span class="corner-tick-v"></span>
+      <span class="corner-tick-h"></span>
+      <div class="corner-svg-slot" data-corner-slot="B"></div>
+    </div>
+    <div class="corner-box corner-box--bl">
+      <span class="corner-tick-v"></span>
+      <span class="corner-tick-h"></span>
+      <div class="corner-svg-slot" data-corner-slot="B"></div>
+    </div>
+    <div class="corner-box corner-box--br">
+      <span class="corner-tick-v"></span>
+      <span class="corner-tick-h"></span>
+      <a class="corner-svg-slot corner-svg-slot--link" data-corner-slot="A" href="../" aria-label="Court of Moravia – úvodní stránka"></a>
+    </div>
+
+    <div class="rail rail--left" id="rail-left">
+      <span class="rail-label" id="rail-section-name">OSOBNÍ ÚDAJE</span>
+    </div>
+
+    <nav class="rail rail--right" id="rail-right" aria-label="Orientace na stránce">
+      <a class="rail-node is-active" href="#ochrana-udaju" title="Osobní údaje" aria-label="Přejít na Ochranu osobních údajů" data-label="OSOBNÍ ÚDAJE">
+        <span class="radio-icon radio-icon--default" data-inline-svg="radio"></span>
+        <span class="radio-icon radio-icon--hover" data-inline-svg="radio-hover"></span>
+        <span class="radio-icon radio-icon--active" data-inline-svg="radio-active"></span>
+      </a>
+      <a class="rail-node" href="#cookies" title="Cookies" aria-label="Přejít na Cookies" data-label="COOKIES">
+        <span class="radio-icon radio-icon--default" data-inline-svg="radio"></span>
+        <span class="radio-icon radio-icon--hover" data-inline-svg="radio-hover"></span>
+        <span class="radio-icon radio-icon--active" data-inline-svg="radio-active"></span>
+      </a>
+    </nav>
+
+    <footer class="chrome-footer">
+      <div class="legal-footer legal-line">
+        <span>© 2026 COURT OF MORAVIA s.r.o</span>
+        <span class="sep" aria-hidden="true">|</span>
+        <span>IČ 02033950</span>
+        <span class="sep" aria-hidden="true">|</span>
+        <a href="mailto:info@courtofmoravia.com" class="legal-mail">info@courtofmoravia.com</a>
+        <span class="sep" aria-hidden="true">|</span>
+        <span>Bartošova 3, Brno</span>
+        <span class="sep" aria-hidden="true">|</span>
+        <a href="#ochrana-udaju">Osobní údaje</a>
+        <span class="sep" aria-hidden="true">|</span>
+        <a href="#cookies">Cookies</a>
+      </div>
+    </footer>
+  </div>
+
+  <main class="legal-main" id="obsah">
+    <div class="legal-col">
+      <h1 class="section-h2">PRÁVNÍ <span class="text-accent">INFORMACE</span></h1>
       <p class="legal-meta">Platné od 8. 12. 2026</p>
 
-      <section id="ochrana-udaju" aria-labelledby="ochrana-udaju-h">
-        <h2 id="ochrana-udaju-h">Ochrana osobních údajů</h2>
+      <section id="ochrana-udaju" class="legal-section" data-rail-label="OSOBNÍ ÚDAJE" aria-labelledby="ochrana-udaju-h">
+        <h2 class="legal-h2" id="ochrana-udaju-h">OCHRANA OSOBNÍCH <span class="text-accent">ÚDAJŮ</span></h2>
+        <div class="legal-box">
         <p>Tento dokument vysvětluje, jak zpracováváme osobní údaje návštěvníků webu a lidí, kteří nás kontaktují, v souladu s nařízením (EU) 2016/679 (GDPR) a zákonem č. 110/2019 Sb., o zpracování osobních údajů.</p>
 
         <h3>Správce údajů</h3>
@@ -67,10 +133,13 @@
         <h3>Vaše práva</h3>
         <p>Máte právo na přístup k osobním údajům, na jejich opravu a výmaz, na omezení zpracování, na přenositelnost údajů a právo vznést námitku proti zpracování založenému na oprávněném zájmu. Stačí napsat na <a href="mailto:info@courtofmoravia.com">info@courtofmoravia.com</a>.</p>
         <p>Pokud se domníváte, že s údaji nakládáme v rozporu s právními předpisy, můžete podat stížnost u Úřadu pro ochranu osobních údajů (Pplk. Sochora 27, 170 00 Praha 7, <a href="https://www.uoou.gov.cz" rel="noopener">www.uoou.gov.cz</a>).</p>
+
+        </div>
       </section>
 
-      <section id="cookies" aria-labelledby="cookies-h">
-        <h2 id="cookies-h">Cookies</h2>
+      <section id="cookies" class="legal-section" data-rail-label="COOKIES" aria-labelledby="cookies-h">
+        <h2 class="legal-h2" id="cookies-h"><span class="text-accent">COOKIES</span></h2>
+        <div class="legal-box">
         <p>Tento web nepoužívá cookies ani jiné prostředky ukládání dat ve vašem zařízení (například localStorage), nepoužívá analytické ani reklamní nástroje a nesleduje vaše chování. Proto od vás nevyžadujeme souhlas s cookies.</p>
 
         <h3>Písma z Google Fonts</h3>
@@ -79,8 +148,27 @@
         <h3>Změny</h3>
         <p>Pokud na web přidáme nástroje, které cookies používají, tuto stránku aktualizujeme a v případě potřeby si vyžádáme váš souhlas.</p>
         <p>Dotazy k cookies a osobním údajům posílejte na <a href="mailto:info@courtofmoravia.com">info@courtofmoravia.com</a>.</p>
+
+        </div>
       </section>
-    </main>
-  </div>
+
+      <!-- Mobil a tablet (≤960 px): právní řádek místo spodní lišty, stejně jako na landingu -->
+      <div class="mobile-legal-footer legal-line">
+        <span>© 2026 COURT OF MORAVIA s.r.o</span>
+        <span class="sep" aria-hidden="true">|</span>
+        <span>IČ 02033950</span>
+        <span class="sep" aria-hidden="true">|</span>
+        <a href="mailto:info@courtofmoravia.com" class="legal-mail">info@courtofmoravia.com</a>
+        <span class="sep" aria-hidden="true">|</span>
+        <span>Bartošova 3, Brno</span>
+        <span class="sep" aria-hidden="true">|</span>
+        <a href="#ochrana-udaju">Osobní údaje</a>
+        <span class="sep" aria-hidden="true">|</span>
+        <a href="#cookies">Cookies</a>
+      </div>
+    </div>
+  </main>
+
+  <script src="legal.js"></script>
 </body>
 </html>

@@ -1,3 +1,6 @@
+/* Stránka /legal: stejný rám, fonty a barvy jako landing (sdílí ../styles.css).
+   Tady jen to, co se liší: nativní scroll a obsahový sloupec. */
+
 html.is-legal,
 body.is-legal {
   height: auto;
@@ -6,6 +9,7 @@ body.is-legal {
   overflow-y: auto;
 }
 
+/* na landingu se pravý/levý rail a patička zobrazují podle sekce, tady jsou vždy vidět */
 body.is-legal .legal-footer {
   display: flex;
 }
@@ -59,6 +63,7 @@ a.rail-node {
   color: var(--color-white);
 }
 
+/* box stejný jako „JAK TO DĚLÁME“ */
 .legal-box {
   padding: clamp(24px, 2.6vw, 40px);
   background: rgba(0, 0, 0, 0.5);
@@ -119,8 +124,9 @@ a.rail-node {
   margin: 0;
 }
 
+/* odkazy jako v patičce: červená + podtržení, hover jako ANSI invert */
 .legal-box a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
 }
 

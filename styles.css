@@ -14,6 +14,7 @@
   --accent-d-40: rgba(145, 6, 6, 0.40);
   --accent: #DF1717;
   --accent-l: #F65656;
+  --accent-text: #EA2020; /* text min. 4.5:1 na černé; --accent (4.27:1) zůstává pro okraje, výplně a velký text */
 
   --font-body: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-header: 'Geist Mono', monospace;
@@ -75,7 +76,7 @@ html, body {
 }
 
 .quote-dot:focus-visible::after {
-  inset: -5px;
+  inset: 0;
 }
 
 .skip-links {
@@ -102,7 +103,7 @@ html, body {
   font-size: 14px;
   letter-spacing: 0.16px;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
 }
 
@@ -118,7 +119,7 @@ html, body {
 }
 
 .text-accent {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .underline {
@@ -136,18 +137,24 @@ html, body {
   height: 100%;
   z-index: 0;
   pointer-events: none;
+  /* Blur (48/32 px), contrast 1.1, zoom 1.12 a dither se počítají přímo v shaderu (app.js).
+     CSS filter by výsledek znovu zaokrouhlil do 8 bitů bez ditheringu a vznikl by banding. */
   opacity: 0;
   transition: opacity 0.6s ease;
 }
 
+/* canvas naběhne až po prvním nakresleném snímku (shader se startuje po vykreslení stránky) */
 #dodecahedron-canvas.is-ready {
   opacity: 1;
 }
 
+/* Záloha bez WebGL: screenshot hero stavu (public/bg-fallback.webp), roztažený
+   a rozmazaný, přes něj noise textura (public/noise.webp). Jen v hero, v ostatních sekcích je
+   pozadí stejně skoro černé jako u shaderu. */
 html.no-webgl {
-  --fallback-blur: 48px;
-  --fallback-noise-opacity: 1;
-  --fallback-noise-size: auto;
+  --fallback-blur: 48px;          /* stejný blur jako shader v hero */
+  --fallback-noise-opacity: 1;    /* síla noise textury */
+  --fallback-noise-size: auto;    /* velikost dlaždice noise (např. 256px, když je soubor @2x) */
 }
 
 html.no-webgl body::before,
@@ -161,6 +168,7 @@ html.no-webgl body::after {
 }
 
 html.no-webgl body::before {
+  /* přesah, aby blur nenechal průhledné okraje */
   inset: -12%;
   background:
     url('public/bg-fallback.webp') center / cover no-repeat,
@@ -172,6 +180,7 @@ html.no-webgl body::after {
   inset: 0;
   background-image: url('public/noise.webp');
   background-repeat: repeat;
+  background-size: var(--fallback-noise-size);
   mix-blend-mode: multiply;
 }
 
@@ -271,7 +280,7 @@ body.is-hero .chrome-footer {
 }
 
 .brand-wordmark:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .frame-inner-lines {
@@ -368,7 +377,7 @@ body.is-hero .chrome-footer {
 }
 
 .corner-svg-slot--link:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 body.is-hero .corner-svg-slot--link {
@@ -460,7 +469,7 @@ body.is-opona .rail--left {
 
 .radio-icon--active {
   opacity: 0;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .rail-node:hover:not(.is-active) .radio-icon--default {
@@ -503,7 +512,7 @@ body.is-opona .rail--left {
   background: transparent;
   border: none;
   cursor: pointer;
-  color: var(--accent);
+  color: var(--accent-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -557,7 +566,7 @@ body.is-opona .next-section-cue {
 }
 
 .legal-line a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
 }
 
@@ -586,7 +595,7 @@ body.is-opona .legal-footer {
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-radius: 40px;
-  color: var(--accent);
+  color: var(--accent-text);
   font-family: var(--font-header);
   font-weight: 500;
   letter-spacing: 0.24px;
@@ -745,7 +754,7 @@ body.is-opona .legal-footer {
   background: transparent;
   border: none;
   cursor: pointer;
-  color: var(--accent) !important;
+  color: var(--accent-text) !important;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -802,17 +811,17 @@ body.is-opona .legal-footer {
   line-height: 1.3;
   letter-spacing: 0.24px;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
   cursor: pointer;
   transition: color 0.15s ease-in-out;
 }
 
 .pain-item:hover:not(.is-open) .pain-trigger {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .pain-item.is-open .pain-trigger {
-  color: var(--accent);
+  color: var(--accent-text);
   padding-bottom: 16px;
 }
 
@@ -1022,7 +1031,7 @@ canvas.viz {
   padding: 4px;
   background: transparent;
   border: none;
-  color: var(--accent);
+  color: var(--accent-text);
   cursor: pointer;
   flex-shrink: 0;
   display: flex;
@@ -1050,25 +1059,37 @@ canvas.viz {
 .quote-pagination {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0;
 }
 
+/* tlačítko 24×24 px (touch target), vizuální tečka je ::before */
 .quote-dot {
-  height: 8px;
-  width: 8px;
+  height: 24px;
+  width: 24px;
   padding: 0;
   border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.quote-dot::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
   border-radius: 999px;
   background-color: var(--color-line);
-  cursor: pointer;
   transition: all 0.15s ease-in-out;
 }
 
-.quote-dot:hover {
+.quote-dot:hover::before {
   background-color: var(--accent-d);
 }
 
-.quote-dot.is-active {
+.quote-dot.is-active::before {
   width: 24px;
   background-color: var(--accent);
 }
@@ -1424,7 +1445,7 @@ canvas.viz {
   font-weight: 300;
   font-size: clamp(16px, 1.25vw, 24px);
   letter-spacing: 0.24px;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 @media (hover: hover) {

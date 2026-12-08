@@ -167,6 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('wheel', (e) => {
     if (isMobileFlow()) return;
+    if (e.ctrlKey || e.metaKey) return; // nativní zoom (ctrl+kolečko, pinch)
     if (Math.abs(e.deltaY) < 25) return;
 
     if (activeSection === sections.length - 1 && lastSectionEl) {
@@ -190,7 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let touchStartY = null;
   window.addEventListener('touchstart', (e) => {
     if (isMobileFlow()) return;
-    touchStartY = e.touches[0]?.clientY ?? null;
+    touchStartY = e.touches.length > 1 ? null : (e.touches[0]?.clientY ?? null); // pinch není swipe
   }, { passive: true });
 
   window.addEventListener('touchend', (e) => {
@@ -210,6 +211,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('keydown', (e) => {
     if (isMobileFlow()) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 

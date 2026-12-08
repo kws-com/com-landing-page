@@ -29,7 +29,7 @@
     <div class="corner-box corner-box--tl">
       <span class="corner-tick-v"></span>
       <span class="corner-tick-h"></span>
-      <div class="corner-svg-slot" data-corner-slot="A"></div>
+      <button type="button" class="corner-svg-slot corner-svg-slot--link" data-corner-slot="A" data-goto="0" aria-label="Court of Moravia – zpět nahoru"></button>
     </div>
     <div class="corner-box corner-box--tr">
       <span class="corner-tick-v"></span>
@@ -44,7 +44,7 @@
     <div class="corner-box corner-box--br">
       <span class="corner-tick-v"></span>
       <span class="corner-tick-h"></span>
-      <div class="corner-svg-slot" data-corner-slot="A"></div>
+      <button type="button" class="corner-svg-slot corner-svg-slot--link" data-corner-slot="A" data-goto="0" aria-label="Court of Moravia – zpět nahoru"></button>
     </div>
 
     <div class="rail rail--left" id="rail-left">
@@ -82,6 +82,11 @@
         <span class="radio-icon radio-icon--hover" data-inline-svg="./assets/svg/com-radio-hover.svg"></span>
         <span class="radio-icon radio-icon--active" data-inline-svg="./assets/svg/com-radio-active.svg"></span>
       </button>
+      <button type="button" class="rail-node" data-goto="7" title="Tým" aria-label="Přejít na sekci Tým">
+        <span class="radio-icon radio-icon--default" data-inline-svg="./assets/svg/com-radio.svg"></span>
+        <span class="radio-icon radio-icon--hover" data-inline-svg="./assets/svg/com-radio-hover.svg"></span>
+        <span class="radio-icon radio-icon--active" data-inline-svg="./assets/svg/com-radio-active.svg"></span>
+      </button>
     </nav>
 
     <footer class="chrome-footer">
@@ -89,17 +94,18 @@
         <span class="cue-icon" data-inline-svg="./assets/svg/com-arrow-down.svg"></span>
       </button>
 
-      <div class="legal-footer" id="legal-footer">
-        <div class="legal-spacer"></div>
-        <div class="legal-center">
-          <span>© 2026 COURT OF MORAVIA s.r.o</span>
-          <span>IČ 02033950</span>
-          <span>SINCE 2007</span>
-        </div>
-        <div class="legal-links">
-          <a href="#ochrana-udaju">OCHRANA OSOBNÍCH ÚDAJŮ</a>
-          <a href="#cookies">COOKIES</a>
-        </div>
+      <div class="legal-footer legal-line" id="legal-footer">
+        <span>© 2026 COURT OF MORAVIA s.r.o</span>
+        <span class="sep" aria-hidden="true">|</span>
+        <span>IČ 02033950</span>
+        <span class="sep" aria-hidden="true">|</span>
+        <a href="mailto:info@courtofmoravia.com" class="legal-mail">info@courtofmoravia.com</a>
+        <span class="sep" aria-hidden="true">|</span>
+        <span>Bartošova 3, Brno</span>
+        <span class="sep" aria-hidden="true">|</span>
+        <a href="#ochrana-udaju">Osobní údaje</a>
+        <span class="sep" aria-hidden="true">|</span>
+        <a href="#cookies">Cookies</a>
       </div>
     </footer>
   </div>
@@ -307,7 +313,7 @@
                 <span>NEFORMÁLNÍ LÍDŘI</span>
             </div>
             <div class="sbox-body sbox-body--compact">
-                <p>Aby za vámi stáli, protože jejich slova v kuchyňce s lidmi často rezonují víc než ta vaše v zasedačce.</p>
+                <p>Aby za vámi stáli, protože jejich slova v kuchyňce s lidmi často rezonují víc než ta vaše.</p>
             </div>
             </article>
         </div>
@@ -323,7 +329,7 @@
         <div class="container-1532 stack-flow-level viz-foreground">
         <div class="viz-band viz-band--level" aria-hidden="true"></div>
 
-        <h2 class="section-h2">
+        <h2 class="section-h2 section-h2--level">
             NECHCETE JINOU. CHCETE <span class="text-accent">LEPŠÍ FIRMU</span>.
         </h2>
 
@@ -345,7 +351,7 @@
             <article class="sbox-card">
             <div class="sbox-tab sbox-tab--outlined">DOPAD</div>
             <div class="sbox-body sbox-body--spacious">
-                <p>Investované zdroje přináší očekávané výsledky bez větší frustrace.</p>
+                <p>Investované zdroje přináší výsledky bez větší frustrace.</p>
             </div>
             </article>
         </div>
@@ -385,11 +391,6 @@
             <p class="impact-method">
             Naše metodika je z velké části kombinací psychologie, behaviorálních &amp; neuro věd a tvrdé byznysové reality.
             </p>
-
-            <div class="cta-stack-col">
-            <p class="motto-24">ROZHODUJETE VY. STAVÍME SPOLU.</p>
-            <button type="button" class="pill-btn pill-btn--lg pill-btn--white" data-goto="6">PROMLUVME SI</button>
-            </div>
         </div>
         </div>
     </section>
@@ -443,22 +444,22 @@
         <h2 class="verbox-header"><span class="text-accent">JAK</span> TO DĚLÁME</h2>
         <div class="verbox-body">
             <div class="verbox-item">
-            <h3 class="verbox-h6">IMPACT OD PRVNÍHO DNE.</h3>
+            <h3 class="verbox-h6">IMPACT OD PRVNÍHO DNE</h3>
             <p class="verbox-p">Nečekáte měsíce, než přijde „ta reálná práce“. I sběr dat stavíme tak, aby rovnou měnil, jak se ve firmě přemýšlí. Dopad tak začíná už prvním rozhovorem.</p>
             </div>
 
             <div class="verbox-item">
-            <h3 class="verbox-h6">ROZHODUJETE VY. STAVÍME SPOLU.</h3>
+            <h3 class="verbox-h6">ROZHODUJETE VY. STAVÍME SPOLU</h3>
             <p class="verbox-p">Jsme na vaší straně. Ne nad vámi, ne místo vás a nikdy proti vám.</p>
             </div>
 
             <div class="verbox-item">
-            <h3 class="verbox-h6">ZACÍLENÁ ŘEŠENÍ A NÁSTROJE.</h3>
+            <h3 class="verbox-h6">ZACÍLENÁ ŘEŠENÍ A NÁSTROJE</h3>
             <p class="verbox-p">Best practice standardy kombinujeme s designem nezbytným pro specifika vaší organizace.</p>
             </div>
 
             <div class="verbox-item">
-            <h3 class="verbox-h6">DRŽÍME, DOKUD NEDRŽÍ SAMO.</h3>
+            <h3 class="verbox-h6">DRŽÍME, DOKUD NEDRŽÍ SAMO</h3>
             <p class="verbox-p">Neodcházíme jen s předaným plánem. Zůstáváme, dokud to nefunguje bez nás.</p>
             </div>
         </div>
@@ -470,7 +471,7 @@
     <!-- SECTION 8 (index 7): KDO STOJÍ ZA OPONOU? -->
     <section class="lp-section lp-section--opona" id="opona" data-index="7" data-rail-label="">
       <div class="container-1532 stack-md opona-center-wrap">
-        <h2 class="opona-h2">6 MISTRŮ. 150+ ORGANIZACÍ. SINCE 2007.</h2>
+        <h2 class="opona-h2">6 MISTRŮ. <span class="text-accent">150+ ORGANIZACÍ</span>. SINCE 2007.</h2>
 
         <div class="team-grid">
         <article class="member-card">
@@ -577,40 +578,19 @@
             </div>
           </div>
         </div>
-
-        <div class="sitemap-row">
-          <div class="meta-col">
-            <h4 class="meta-heading">NAŠE B2B PRODUKTY</h4>
-            <a href="#promluvme" data-goto="6" class="meta-link">Vezír: Strategický rádce</a>
-            <a href="#promluvme" data-goto="6" class="meta-link">Výjezd: Strategický camp</a>
-            <a href="#promluvme" data-goto="6" class="meta-link">Level-up: Manažerská XP</a>
-            <a href="#promluvme" data-goto="6" class="meta-link">Serious Games</a>
-          </div>
-
-          <div class="meta-col">
-            <h4 class="meta-heading">METODIKA</h4>
-            <a href="#cesty" data-goto="5" class="meta-link">Power Change Delivery</a>
-            <a href="#proudeni" data-goto="2" class="meta-link">Případové studie</a>
-          </div>
-
-          <div class="meta-col">
-            <h4 class="meta-heading">KONTAKT</h4>
-            <a href="mailto:info@courtofmoravia.com" class="meta-link">info@courtofmoravia.com</a>
-            <p class="meta-item">Bartošova 3, Brno</p>
-          </div>
-        </div>
-
-        <!-- Mobile & Tablet Legal Block (shown <= 960px instead of sticky bottom bar) -->
-        <div class="mobile-legal-footer">
-          <div class="mobile-legal-meta">
-            <span>© 2026 COURT OF MORAVIA s.r.o</span>
-            <span>IČ 02033950</span>
-            <span>SINCE 2007</span>
-          </div>
-          <div class="mobile-legal-links">
-            <a href="#ochrana-udaju" class="meta-link">OCHRANA OSOBNÍCH ÚDAJŮ</a>
-            <a href="#cookies" class="meta-link">COOKIES</a>
-          </div>
+        <!-- Mobile & Tablet legal block (≤960px, místo spodní lišty) -->
+        <div class="mobile-legal-footer legal-line">
+          <span>© 2026 COURT OF MORAVIA s.r.o</span>
+          <span class="sep" aria-hidden="true">|</span>
+          <span>IČ 02033950</span>
+          <span class="sep" aria-hidden="true">|</span>
+          <a href="mailto:info@courtofmoravia.com" class="legal-mail">info@courtofmoravia.com</a>
+          <span class="sep" aria-hidden="true">|</span>
+          <span>Bartošova 3, Brno</span>
+          <span class="sep" aria-hidden="true">|</span>
+          <a href="#ochrana-udaju">Osobní údaje</a>
+          <span class="sep" aria-hidden="true">|</span>
+          <a href="#cookies">Cookies</a>
         </div>
       </div>
     </section>

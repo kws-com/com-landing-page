@@ -432,28 +432,45 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (contactForm && contactField && contactStatus) {
     // Formulář otevře výchozí poštovní program: příjemce Silvie, předmět "Ozvěte se mi",
-    // v textu kontakt, který návštěvník vyplnil. Nic se neposílá z webu.
+    // v textu krátká zpráva a pod ní kontakt, který návštěvník vyplnil. Nic se neposílá z webu.
     const CONTACT_TO = 'silvia.habartova@courtofmoravia.com';
     const CONTACT_SUBJECT = 'Ozvěte se mi';
-    let contactTimer = 0;
+    const contactGmail = document.getElementById('contact-gmail');
+    const contactCopy = document.getElementById('contact-copy');
+    let copyTimer = 0;
 
     contactForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const value = contactField.value.trim();
       if (!value) return;
 
-      const body = 'Dobrý den,\n\nprosím, ozvěte se mi na: ' + value + '\n';
-      window.location.href =
-        'mailto:' + CONTACT_TO +
-        '?subject=' + encodeURIComponent(CONTACT_SUBJECT) +
-        '&body=' + encodeURIComponent(body);
+      const body = 'Dobrý den,\n\npíšu Vám s prosbou, abyste se mi ozvali. Kontakt na mě najdete níže.\n\nDěkuji\n' + value;
+      const subject = encodeURIComponent(CONTACT_SUBJECT);
+      const text = encodeURIComponent(body);
 
+      // Záloha pro systémy bez poštovního klienta (třeba Linux bez handleru pro mailto:)
+      if (contactGmail) {
+        contactGmail.href =
+          'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(CONTACT_TO) +
+          '&su=' + subject + '&body=' + text;
+      }
       contactStatus.hidden = false;
-      window.clearTimeout(contactTimer);
-      contactTimer = window.setTimeout(() => {
-        contactStatus.hidden = true;
-      }, 6000);
+
+      window.location.href = 'mailto:' + CONTACT_TO + '?subject=' + subject + '&body=' + text;
     });
+
+    if (contactCopy) {
+      contactCopy.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(CONTACT_TO);
+        } catch (err) {
+          return;
+        }
+        contactCopy.textContent = 'ZKOPÍROVÁNO';
+        window.clearTimeout(copyTimer);
+        copyTimer = window.setTimeout(() => { contactCopy.textContent = 'ZKOPÍROVAT ADRESU'; }, 2000);
+      });
+    }
   }
 
   /* ------------------------------------------------------------------------

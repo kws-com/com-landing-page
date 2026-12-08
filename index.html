@@ -552,9 +552,14 @@
               />
               <button type="submit" class="pill-btn pill-btn--sm">OZVĚTE SE MI</button>
             </div>
-            <p class="callback-status" id="contact-status" hidden>
-              OTEVÍRÁME VÁŠ E-MAILOVÝ PROGRAM. ZPRÁVU JEN ODEŠLETE.
-            </p>
+            <div class="callback-status" id="contact-status" role="status" hidden>
+              <p>OTEVÍRÁME VÁŠ E-MAILOVÝ PROGRAM. ZPRÁVU JEN ODEŠLETE.</p>
+              <p class="callback-alt">
+                <span>NEOTEVŘEL SE?</span>
+                <a id="contact-gmail" href="#" target="_blank" rel="noopener noreferrer">OTEVŘÍT V GMAILU</a>
+                <button type="button" id="contact-copy">ZKOPÍROVAT ADRESU</button>
+              </p>
+            </div>
           </form>
         </div>
 

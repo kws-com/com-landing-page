@@ -10,6 +10,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const svgCache = new Map();
 
+  // Slabší stroj / bez GPU: pozadí se vykreslí staticky (jako při reduced motion, jen se mění barva).
+  let lowPower = false;
+  const isStaticBg = () => rmQuery.matches || lowPower;
+
+  // Serializované starty: těžší věci se spouštějí po jedné, každá až po vykreslení snímku
+  // a ve volné chvíli, aby se nesrazily s prvním vykreslením a navzájem.
+  const startQueue = [];
+  const whenIdle = (fn) => {
+    requestAnimationFrame(() => {
+      if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: 500 });
+      else setTimeout(fn, 60);
+    });
+  };
+  const queueStart = (fn) => { startQueue.push(fn); };
+  function runStartQueue() {
+    const next = () => {
+      const fn = startQueue.shift();
+      if (!fn) return;
+      try { fn(); } catch (err) { console.error(err); }
+      whenIdle(next);
+    };
+    whenIdle(next);
+  }
+
   async function loadCleanSvg(url) {
     if (svgCache.has(url)) return svgCache.get(url);
     try {
@@ -50,10 +74,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  document.querySelectorAll('[data-inline-svg]').forEach(async (el) => {
-    const markup = await loadCleanSvg(el.dataset.inlineSvg);
-    if (markup) el.innerHTML = markup;
-  });
+  function initInlineSvgs() {
+    document.querySelectorAll('[data-inline-svg]').forEach(async (el) => {
+      const markup = await loadCleanSvg(el.dataset.inlineSvg);
+      if (markup) el.innerHTML = markup;
+    });
+  }
 
   // Fixed on load: com-logo.svg in Top-Left & Bottom-Right; random die in Top-Right & Bottom-Left
   const DICE_POOL = [
@@ -79,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  initCornerSvgs();
+  queueStart(() => { initInlineSvgs(); initCornerSvgs(); });
 
   const DODECA_STATES = [
     { x: -0.34, y: 0.14, scale: 1.32 },
@@ -110,7 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const chromeEl = document.getElementById('frame-chrome');
   const lastIndex = sections.length - 1;
   const hashes = sections.map((s) => s.dataset.hash || '');
-  const poseFor = (idx) => ({ ...DODECA_STATES[rmQuery.matches ? 0 : idx] });
+  const poseFor = (idx) => ({ ...DODECA_STATES[isStaticBg() ? 0 : idx] });
 
   function setHash(idx) {
     const h = hashes[idx] ? '#' + hashes[idx] : '';
@@ -440,17 +466,39 @@ document.addEventListener('DOMContentLoaded', () => {
        s trojúhelníkovým ditherem ±1 LSB v plném rozlišení. Barvy, kontrast a gamma
        zůstávají stejné jako dřív (σ 48/32 px, contrast 1.1, zoom 1.12, pow 0.88).
        ------------------------------------------------------------------------ */
+  function initBackground() {
   const canvas = document.getElementById('dodecahedron-canvas');
   if (canvas) {
-    const gl = canvas.getContext('webgl2', {
+    const ctxOptions = {
       antialias: false,
       alpha: false,
       depth: false,
       stencil: false,
       powerPreference: 'high-performance'
-    });
+    };
+    // Nejdřív jen s rychlým (hardwarovým) WebGL. Když ho prohlížeč nenabídne, jedeme staticky.
+    let gl = canvas.getContext('webgl2', { ...ctxOptions, failIfMajorPerformanceCaveat: true });
+    if (!gl) {
+      lowPower = true;
+      gl = canvas.getContext('webgl2', ctxOptions);
+    }
+    if (gl && !lowPower) {
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+      if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer)) lowPower = true;
+    }
+    if (lowPower) {
+      document.documentElement.classList.add('low-power');
+      window.__comLowPower = true;
+      targetPose = poseFor(activeSection);
+    }
+    if (!gl) {
+      // úplně bez WebGL: CSS gradient (viz .no-webgl ve styles.css)
+      document.documentElement.classList.add('no-webgl');
+      return;
+    }
 
-    if (gl) {
+    {
       // Parametry převzaté z původního CSS (#dodecahedron-canvas)
       const SCENE_SCALE = 0.28;                 // rozlišení scény vůči oknu
       const BLUR_HERO = 48;                     // blur(48px)
@@ -874,14 +922,14 @@ document.addEventListener('DOMContentLoaded', () => {
         let blurStart = 0;
         let blurNow = blurFrom;
 
-        function updateBlur(now) {
+        function updateBlur(now, snap) {
           const target = document.body.classList.contains('is-hero') ? BLUR_HERO : BLUR_SECTION;
           if (target !== blurTo) {
             blurFrom = blurNow;
             blurTo = target;
             blurStart = now;
           }
-          const p = Math.min(1, Math.max(0, (now - blurStart) / BLUR_TRANSITION_MS));
+          const p = snap ? 1 : Math.min(1, Math.max(0, (now - blurStart) / BLUR_TRANSITION_MS));
           const prev = blurNow;
           blurNow = p >= 1 ? blurTo : blurFrom + (blurTo - blurFrom) * blurEase(p);
           return Math.abs(blurNow - prev) > 1e-3;
@@ -899,24 +947,70 @@ document.addEventListener('DOMContentLoaded', () => {
           gl.drawArrays(gl.TRIANGLES, 0, 6);
         }
 
+        // Rotace na max. 24 fps (je pomalá a rozmazaná o 48 px, rozdíl není vidět).
+        // Při přechodu mezi sekcemi se kreslí plynule naplno.
+        const FRAME_MS = 1000 / 24;
+        let lastFrame = 0;
+        let ready = false;
+        const perfSamples = [];
+
+        // Pokud ani omezená rotace nestíhá, přepneme na statický režim.
+        function watchPerformance(dt) {
+          if (lowPower || rmQuery.matches || document.hidden || dt > 3000) return;
+          perfSamples.push(dt);
+          if (perfSamples.length < 20) return;
+          const sample = perfSamples.slice(8);
+          const avg = sample.reduce((x, y) => x + y, 0) / sample.length;
+          perfSamples.length = 0;
+          if (avg > 90) {
+            lowPower = true;
+            document.documentElement.classList.add('low-power');
+            window.__comLowPower = true;
+            targetPose = poseFor(activeSection);
+            dirty = true;
+          } else {
+            perfSamples.push(...sample.slice(-8));
+          }
+        }
+
         function render(now) {
-          const rm = rmQuery.matches;
+          const staticMode = isStaticBg();
+          const blurMoved = updateBlur(now, lowPower);
           const dMix = heroMixTarget - heroMixCurrent;
-          heroMixCurrent += dMix * 0.035;
-          const blurMoved = updateBlur(now);
-          if (rm) {
-            // reduced motion: žádný pohyb, mění se jen barva; když je ustáleno, nekreslí se
+          const poseMoving =
+            Math.abs(targetPose.x - currentPose.x) > 0.003 ||
+            Math.abs(targetPose.y - currentPose.y) > 0.003 ||
+            Math.abs(targetPose.scale - currentPose.scale) > 0.003;
+          const moving = Math.abs(dMix) > 0.002 || poseMoving || blurMoved;
+
+          if (!staticMode && !moving && !dirty && now - lastFrame < FRAME_MS - 2) {
+            requestAnimationFrame(render);
+            return;
+          }
+
+          const rawDt = lastFrame ? now - lastFrame : 16.7;
+          const dt = Math.min(100, rawDt);
+          // původní krok na snímek při 60 fps, přepočtený na skutečný čas
+          const step = (f) => 1 - Math.pow(1 - f, dt / 16.667);
+          lastFrame = now;
+          if (ready) watchPerformance(rawDt);
+
+          if (staticMode) {
+            // statický režim: žádný pohyb, mění se jen barva; když je ustáleno, nekreslí se
             currentPose.x = targetPose.x;
             currentPose.y = targetPose.y;
             currentPose.scale = targetPose.scale;
+            if (lowPower) heroMixCurrent = heroMixTarget;
+            else heroMixCurrent += dMix * step(0.035);
             if (Math.abs(dMix) < 0.002 && !dirty && !blurMoved) {
               requestAnimationFrame(render);
               return;
             }
           } else {
-            currentPose.x += (targetPose.x - currentPose.x) * 0.028;
-            currentPose.y += (targetPose.y - currentPose.y) * 0.028;
-            currentPose.scale += (targetPose.scale - currentPose.scale) * 0.028;
+            heroMixCurrent += dMix * step(0.035);
+            currentPose.x += (targetPose.x - currentPose.x) * step(0.028);
+            currentPose.y += (targetPose.y - currentPose.y) * step(0.028);
+            currentPose.scale += (targetPose.scale - currentPose.scale) * step(0.028);
           }
           dirty = false;
 
@@ -931,7 +1025,7 @@ document.addEventListener('DOMContentLoaded', () => {
           gl.clear(gl.COLOR_BUFFER_BIT);
           gl.viewport(1, 1, sceneW, sceneH);
           gl.useProgram(sceneP.prog);
-          gl.uniform1f(sceneP.u.u_time, rm ? 0 : (now - startTime) * 0.001);
+          gl.uniform1f(sceneP.u.u_time, staticMode ? 0 : (now - startTime) * 0.001);
           gl.uniform2f(sceneP.u.u_resolution, sceneW, sceneH);
           gl.uniform2f(sceneP.u.u_origin, 1, 1);
           gl.uniform1f(sceneP.u.u_heroMix, heroMixCurrent);
@@ -972,6 +1066,10 @@ document.addEventListener('DOMContentLoaded', () => {
           gl.uniform1f(finalP.u.u_ditherOn, 1);
           drawFullscreen();
 
+          if (!ready) {
+            ready = true;
+            canvas.classList.add('is-ready');
+          }
           requestAnimationFrame(render);
         }
 
@@ -979,10 +1077,12 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   }
+  }
+  queueStart(initBackground);
   /* ------------------------------------------------------------------------
        6. FLOW & PCD CANVAS VISUALIZATIONS (STACKED FULL-BLEED, RETINA SHARP)
        ------------------------------------------------------------------------ */
-    (function initComVisualizations() {
+    function initComVisualizations() {
       const RED = '223,23,23';     // --accent (#DF1717)
       const RED_L = '246,86,86';   // --accent-l (#F65656)
       const CREAM = '235,231,224'; // --color-grey-l (#EBE7E0)
@@ -1551,7 +1651,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       let last = 0;
       (function loop(t) {
-        if (t - last > 33) {
+        if (t - last > 33 && !window.__comLowPower) {
           last = t;
           items = items.filter((it) => it.cv.isConnected);
           items.forEach((it) => {
@@ -1562,5 +1662,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         requestAnimationFrame(loop);
       })(0);
-    })();
+    }
+    queueStart(initComVisualizations);
+
+    // Fotky týmu a loga se nejdřív nenačítají (loading="lazy"). Až je klid, doběhnou na pozadí,
+    // aby se při přechodu na sekci nečekalo na načtení.
+    queueStart(() => {
+      document.querySelectorAll('img[loading="lazy"]').forEach((img) => { img.loading = 'eager'; });
+    });
+
+    runStartQueue();
 });

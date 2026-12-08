@@ -136,8 +136,59 @@ html, body {
   height: 100%;
   z-index: 0;
   pointer-events: none;
-  /* Blur (48/32 px), contrast 1.1, zoom 1.12 a dither se počítají přímo v shaderu (app.js).
-     CSS filter by výsledek znovu zaokrouhlil do 8 bitů bez ditheringu a vznikl by banding. */
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+#dodecahedron-canvas.is-ready {
+  opacity: 1;
+}
+
+html.no-webgl {
+  --fallback-blur: 48px;
+  --fallback-noise-opacity: 1;
+  --fallback-noise-size: auto;
+}
+
+html.no-webgl body::before,
+html.no-webgl body::after {
+  content: '';
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.no-webgl body::before {
+  inset: -12%;
+  background:
+    url('public/bg-fallback.webp') center / cover no-repeat,
+    radial-gradient(ellipse 55% 75% at 68% 42%, rgba(140, 16, 16, 0.75) 0%, rgba(70, 8, 8, 0.6) 42%, rgba(0, 0, 0, 0) 75%);
+  filter: blur(var(--fallback-blur));
+}
+
+html.no-webgl body::after {
+  inset: 0;
+  background-image: url('public/noise.webp');
+  background-repeat: repeat;
+  mix-blend-mode: multiply;
+}
+
+html.no-webgl body.is-hero::before {
+  opacity: 1;
+}
+
+html.no-webgl body.is-hero::after {
+  opacity: var(--fallback-noise-opacity);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #dodecahedron-canvas,
+  html.no-webgl body::before,
+  html.no-webgl body::after {
+    transition: none;
+  }
 }
 
 .backdrop-noise-tint {

@@ -136,13 +136,8 @@ html, body {
   height: 100%;
   z-index: 0;
   pointer-events: none;
-  filter: blur(48px) contrast(1.1);
-  transform: scale(1.12);
-  transition: filter 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-body:not(.is-hero) #dodecahedron-canvas {
-  filter: blur(32px) contrast(1.1);
+  /* Blur (48/32 px), contrast 1.1, zoom 1.12 a dither se počítají přímo v shaderu (app.js).
+     CSS filter by výsledek znovu zaokrouhlil do 8 bitů bez ditheringu a vznikl by banding. */
 }
 
 .backdrop-noise-tint {

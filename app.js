@@ -416,14 +416,36 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  /* ------------------------------------------------------------------------
+       WebGL pozadí: scéna -> rozmazání -> kontrast + dither (vše v shaderu)
+
+       Proč ne CSS filter: blur() a contrast() v CSS vracejí výsledek zpátky do 8 bitů
+       bez ditheringu, takže se jemný přechod rozpadne na pásy po jedné úrovni (banding).
+       Šum vložený před blur se zprůměruje, šum za ním (overlay) pásy jen maskuje.
+       Tady se blur a kontrast počítá ve floatu a 8bitová kvantizace přijde až na konci,
+       s trojúhelníkovým ditherem ±1 LSB v plném rozlišení. Barvy, kontrast a gamma
+       zůstávají stejné jako dřív (σ 48/32 px, contrast 1.1, zoom 1.12, pow 0.88).
+       ------------------------------------------------------------------------ */
   const canvas = document.getElementById('dodecahedron-canvas');
   if (canvas) {
     const gl = canvas.getContext('webgl2', {
       antialias: false,
+      alpha: false,
+      depth: false,
+      stencil: false,
       powerPreference: 'high-performance'
     });
 
     if (gl) {
+      // Parametry převzaté z původního CSS (#dodecahedron-canvas)
+      const SCENE_SCALE = 0.28;                 // rozlišení scény vůči oknu
+      const BLUR_HERO = 48;                     // blur(48px)
+      const BLUR_SECTION = 32;                  // body:not(.is-hero) blur(32px)
+      const BLUR_TRANSITION_MS = 900;           // transition: filter 0.9s cubic-bezier(0.22,1,0.36,1)
+      const CONTRAST = 1.1;                     // contrast(1.1): x * 1.1 - 0.05
+      const ZOOM = 1.12;                        // transform: scale(1.12)
+      const MAX_OUTPUT_PIXELS = 8.3e6;          // strop pro finální průchod (cca 4K)
+
       const VERTEX_SHADER = `#version 300 es
         in vec2 a_position;
         out vec2 v_uv;
@@ -433,7 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       `;
 
-      const FRAGMENT_SHADER = `#version 300 es
+      const SCENE_FRAGMENT = `#version 300 es
         precision highp float;
 
         in vec2 v_uv;
@@ -441,6 +463,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         uniform float u_time;
         uniform vec2 u_resolution;
+        uniform vec2 u_origin;
         uniform float u_heroMix;
         uniform vec2 u_offset;
         uniform float u_scale;
@@ -513,7 +536,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         void main() {
-          vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution.xy) / min(u_resolution.x, u_resolution.y);
+          vec2 fc = gl_FragCoord.xy - u_origin;
+          vec2 uv = (fc - 0.5 * u_resolution.xy) / min(u_resolution.x, u_resolution.y);
 
           vec3 ro = vec3(-u_offset * 1.15, 3.8);
           vec3 rd = normalize(vec3(uv - u_offset * 0.45, -1.35));
@@ -583,13 +607,89 @@ document.addEventListener('DOMContentLoaded', () => {
           // Gentle gamma lift without washing out dark background contrast
           col = pow(max(col, 0.0), vec3(0.88));
 
-          // Triangular dithering + static monochromatic Gaussian noise to eliminate banding
-          float grainA = staticGaussNoise(gl_FragCoord.xy);
-          float grainB = staticGaussNoise(gl_FragCoord.xy + vec2(37.0, 91.0));
+          // Předrozmazací šum a clamp: jeho tmavé zkreslení je součástí vzhledu, necháváme ho beze změny.
+          // Samotný banding řeší až finální dither (FINAL_FRAGMENT), protože tenhle šum blur zprůměruje pryč.
+          float grainA = staticGaussNoise(fc);
+          float grainB = staticGaussNoise(fc + vec2(37.0, 91.0));
           float dither = (grainA + grainB) * 0.085;
           col = clamp(col + dither, 0.0, 1.0);
 
           fragColor = vec4(col, 1.0);
+        }
+      `;
+
+      // Oddělitelný Gaussův blur. Dva vzorky na krok (lineární filtrování), takže 48 čtení
+      // místo 97. Okraj textury je průhledná černá, stejně jako okraj elementu u CSS blur.
+      const BLUR_FRAGMENT = `#version 300 es
+        precision highp float;
+
+        in vec2 v_uv;
+        out vec4 fragColor;
+
+        uniform sampler2D u_tex;
+        uniform vec2 u_step;     // posun o 1 texel po ose blur
+        uniform float u_sigma;   // σ v texelech
+
+        void main() {
+          // Jádro pokrývá 48 texelů na stranu; u větších σ se vzorkuje s rozestupem s.
+          float s = max(1.0, u_sigma / 14.0);
+          float k = 0.5 / ((u_sigma / s) * (u_sigma / s));
+
+          vec4 acc = texture(u_tex, v_uv);
+          float wsum = 1.0;
+          for (int j = 0; j < 24; j++) {
+            float a = float(2 * j + 1);
+            float b = a + 1.0;
+            float wa = exp(-k * a * a);
+            float wb = exp(-k * b * b);
+            float w = wa + wb;
+            vec2 o = ((a * wa + b * wb) / w * s) * u_step;
+            acc += w * (texture(u_tex, v_uv + o) + texture(u_tex, v_uv - o));
+            wsum += 2.0 * w;
+          }
+          fragColor = acc / wsum;
+        }
+      `;
+
+      // Zoom 1.12, contrast(1.1) na nepředenásobené barvě, složení přes černé body
+      // pozadí a nakonec trojúhelníkový dither před 8bitovým zápisem.
+      const FINAL_FRAGMENT = `#version 300 es
+        precision highp float;
+        precision highp int;
+
+        in vec2 v_uv;
+        out vec4 fragColor;
+
+        uniform sampler2D u_tex;
+        uniform vec4 u_map;      // (scaleX, scaleY, offsetX, offsetY): element uv -> uv v texuře
+        uniform float u_zoom;
+        uniform float u_contrast;
+        uniform float u_ditherOn;
+
+        uint pcg(uint v) {
+          uint st = v * 747796405u + 2891336453u;
+          uint w = ((st >> ((st >> 28u) + 4u)) ^ st) * 277803737u;
+          return (w >> 22u) ^ w;
+        }
+
+        float rnd(uvec2 p, uint seed) {
+          return float(pcg(p.x + pcg(p.y + seed))) * (1.0 / 4294967296.0);
+        }
+
+        void main() {
+          vec2 local = (v_uv - 0.5) / u_zoom + 0.5;
+          vec4 t = texture(u_tex, local * u_map.xy + u_map.zw);
+
+          float a = clamp(t.a, 0.0, 1.0);
+          vec3 c = a > 1e-5 ? t.rgb / a : vec3(0.0);
+          c = clamp((c - 0.5) * u_contrast + 0.5, 0.0, 1.0);
+          vec3 outc = c * a;
+
+          uvec2 px = uvec2(gl_FragCoord.xy);
+          float tri = rnd(px, 17u) + rnd(px, 4099u) - 1.0;     // trojúhelníkové, ±1 LSB
+          outc += (tri * u_ditherOn) / 255.0;
+
+          fragColor = vec4(clamp(outc, 0.0, 1.0), 1.0);
         }
       `;
 
@@ -605,87 +705,263 @@ document.addEventListener('DOMContentLoaded', () => {
         return shader;
       }
 
-      const vs = compileShader(gl.VERTEX_SHADER, VERTEX_SHADER);
-      const fs = compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+      function buildProgram(fragmentSource) {
+        const vs = compileShader(gl.VERTEX_SHADER, VERTEX_SHADER);
+        const fs = compileShader(gl.FRAGMENT_SHADER, fragmentSource);
+        if (!vs || !fs) return null;
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.bindAttribLocation(prog, 0, 'a_position');
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+        const u = {};
+        const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < n; i++) {
+          const name = gl.getActiveUniform(prog, i).name;
+          u[name] = gl.getUniformLocation(prog, name);
+        }
+        return { prog, u };
+      }
 
-      if (vs && fs) {
-        const program = gl.createProgram();
-        gl.attachShader(program, vs);
-        gl.attachShader(program, fs);
-        gl.linkProgram(program);
+      const sceneP = buildProgram(SCENE_FRAGMENT);
+      const blurP = buildProgram(BLUR_FRAGMENT);
+      const finalP = buildProgram(FINAL_FRAGMENT);
 
-        if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
-          const buffer = gl.createBuffer();
-          gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-          gl.bufferData(
-            gl.ARRAY_BUFFER,
-            new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-            gl.STATIC_DRAW
-          );
+      if (sceneP && blurP && finalP) {
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+          gl.STATIC_DRAW
+        );
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-          const posLoc = gl.getAttribLocation(program, 'a_position');
-          const timeLoc = gl.getUniformLocation(program, 'u_time');
-          const resLoc = gl.getUniformLocation(program, 'u_resolution');
-          const heroMixLoc = gl.getUniformLocation(program, 'u_heroMix');
-          const offsetLoc = gl.getUniformLocation(program, 'u_offset');
-          const scaleLoc = gl.getUniformLocation(program, 'u_scale');
+        // Mezivýsledky ve float16, aby blur nezaokrouhloval do 8 bitů. Bez podpory
+        // vykreslování do float textur spadne na RGBA8 (pořád s ditherem na konci).
+        gl.getExtension('EXT_color_buffer_float');
+        gl.getExtension('EXT_color_buffer_half_float');
 
-          let heroMixCurrent = 1.0;
-          let currentPose = { ...DODECA_STATES[0] };
-          let dirty = true;
-          const startTime = performance.now();
-
-          function resize() {
-            const renderScale = 0.28;
-            const w = Math.max(160, Math.floor(window.innerWidth * renderScale));
-            const h = Math.max(120, Math.floor(window.innerHeight * renderScale));
-            if (canvas.width !== w || canvas.height !== h) {
-              canvas.width = w;
-              canvas.height = h;
-              dirty = true;
-            }
+        function makeTarget(w, h, useFloat) {
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          if (useFloat) {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+          } else {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
           }
+          const fbo = gl.createFramebuffer();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+          const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+          return { tex, fbo, ok };
+        }
 
-          resize();
-          window.addEventListener('resize', resize);
+        let targets = null;           // [A, B], včetně 1 texelu průhledného okraje
+        let sceneW = 0;
+        let sceneH = 0;
+        let outW = 0;
+        let outH = 0;
+        let cssW = 1;
+        let cssH = 1;
+        let dirty = true;
 
-          function render(now) {
-            const rm = rmQuery.matches;
-            const dMix = heroMixTarget - heroMixCurrent;
-            heroMixCurrent += dMix * 0.035;
-            if (rm) {
-              // reduced motion: žádný pohyb, mění se jen barva; když je ustáleno, nekreslí se
-              currentPose.x = targetPose.x;
-              currentPose.y = targetPose.y;
-              currentPose.scale = targetPose.scale;
-              if (Math.abs(dMix) < 0.002 && !dirty) {
-                requestAnimationFrame(render);
-                return;
-              }
-            } else {
-              currentPose.x += (targetPose.x - currentPose.x) * 0.028;
-              currentPose.y += (targetPose.y - currentPose.y) * 0.028;
-              currentPose.scale += (targetPose.scale - currentPose.scale) * 0.028;
-            }
-            dirty = false;
+        function disposeTargets() {
+          if (!targets) return;
+          targets.forEach((t) => {
+            gl.deleteTexture(t.tex);
+            gl.deleteFramebuffer(t.fbo);
+          });
+          targets = null;
+        }
 
-            gl.viewport(0, 0, canvas.width, canvas.height);
-            gl.useProgram(program);
-            gl.enableVertexAttribArray(posLoc);
-            gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+        function resize() {
+          cssW = canvas.clientWidth || window.innerWidth;
+          cssH = canvas.clientHeight || window.innerHeight;
 
-            gl.uniform1f(timeLoc, rm ? 0 : (now - startTime) * 0.001);
-            gl.uniform2f(resLoc, canvas.width, canvas.height);
-            gl.uniform1f(heroMixLoc, heroMixCurrent);
-            gl.uniform2f(offsetLoc, currentPose.x, currentPose.y);
-            gl.uniform1f(scaleLoc, currentPose.scale);
+          // Scéna zůstává v původním nízkém rozlišení (ten vzhled je zamýšlený).
+          const w = Math.max(160, Math.floor(cssW * SCENE_SCALE));
+          const h = Math.max(120, Math.floor(cssH * SCENE_SCALE));
 
-            gl.drawArrays(gl.TRIANGLES, 0, 6);
-            requestAnimationFrame(render);
+          // Finální průchod 1:1 na fyzické pixely, aby dither měl zrno velikosti jednoho pixelu.
+          let k = Math.min(window.devicePixelRatio || 1, 2);
+          if (cssW * cssH * k * k > MAX_OUTPUT_PIXELS) {
+            k = Math.max(1, Math.sqrt(MAX_OUTPUT_PIXELS / (cssW * cssH)));
           }
+          const ow = Math.max(1, Math.round(cssW * k));
+          const oh = Math.max(1, Math.round(cssH * k));
+
+          if (canvas.width !== ow || canvas.height !== oh) {
+            canvas.width = ow;
+            canvas.height = oh;
+          }
+          outW = ow;
+          outH = oh;
+
+          if (!targets || w !== sceneW || h !== sceneH) {
+            disposeTargets();
+            sceneW = w;
+            sceneH = h;
+            let useFloat = true;
+            let a = makeTarget(w + 2, h + 2, true);
+            let b = makeTarget(w + 2, h + 2, true);
+            if (!a.ok || !b.ok) {
+              useFloat = false;
+              gl.deleteTexture(a.tex); gl.deleteFramebuffer(a.fbo);
+              gl.deleteTexture(b.tex); gl.deleteFramebuffer(b.fbo);
+              a = makeTarget(w + 2, h + 2, false);
+              b = makeTarget(w + 2, h + 2, false);
+            }
+            targets = [a, b];
+            targets.useFloat = useFloat;
+          }
+          dirty = true;
+        }
+
+        // Přechod blur 48 -> 32 px (a zpět) jako dřív v CSS: 0.9 s, cubic-bezier(0.22, 1, 0.36, 1)
+        function cubicBezier(x1, y1, x2, y2) {
+          const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+          const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+          const sx = (t) => ((ax * t + bx) * t + cx) * t;
+          const sy = (t) => ((ay * t + by) * t + cy) * t;
+          const dx = (t) => (3 * ax * t + 2 * bx) * t + cx;
+          return (x) => {
+            if (x <= 0) return 0;
+            if (x >= 1) return 1;
+            let t = x;
+            for (let i = 0; i < 6; i++) {
+              const e = sx(t) - x;
+              if (Math.abs(e) < 1e-5) return sy(t);
+              const d = dx(t);
+              if (Math.abs(d) < 1e-6) break;
+              t -= e / d;
+            }
+            let lo = 0, hi = 1;
+            t = x;
+            for (let i = 0; i < 24; i++) {
+              const e = sx(t) - x;
+              if (Math.abs(e) < 1e-5) break;
+              if (e > 0) hi = t; else lo = t;
+              t = (lo + hi) / 2;
+            }
+            return sy(t);
+          };
+        }
+        const blurEase = cubicBezier(0.22, 1, 0.36, 1);
+
+        let blurFrom = document.body.classList.contains('is-hero') ? BLUR_HERO : BLUR_SECTION;
+        let blurTo = blurFrom;
+        let blurStart = 0;
+        let blurNow = blurFrom;
+
+        function updateBlur(now) {
+          const target = document.body.classList.contains('is-hero') ? BLUR_HERO : BLUR_SECTION;
+          if (target !== blurTo) {
+            blurFrom = blurNow;
+            blurTo = target;
+            blurStart = now;
+          }
+          const p = Math.min(1, Math.max(0, (now - blurStart) / BLUR_TRANSITION_MS));
+          const prev = blurNow;
+          blurNow = p >= 1 ? blurTo : blurFrom + (blurTo - blurFrom) * blurEase(p);
+          return Math.abs(blurNow - prev) > 1e-3;
+        }
+
+        let heroMixCurrent = 1.0;
+        let currentPose = { ...DODECA_STATES[0] };
+        const startTime = performance.now();
+
+        resize();
+        window.addEventListener('resize', resize);
+        if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(canvas);
+
+        function drawFullscreen() {
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+
+        function render(now) {
+          const rm = rmQuery.matches;
+          const dMix = heroMixTarget - heroMixCurrent;
+          heroMixCurrent += dMix * 0.035;
+          const blurMoved = updateBlur(now);
+          if (rm) {
+            // reduced motion: žádný pohyb, mění se jen barva; když je ustáleno, nekreslí se
+            currentPose.x = targetPose.x;
+            currentPose.y = targetPose.y;
+            currentPose.scale = targetPose.scale;
+            if (Math.abs(dMix) < 0.002 && !dirty && !blurMoved) {
+              requestAnimationFrame(render);
+              return;
+            }
+          } else {
+            currentPose.x += (targetPose.x - currentPose.x) * 0.028;
+            currentPose.y += (targetPose.y - currentPose.y) * 0.028;
+            currentPose.scale += (targetPose.scale - currentPose.scale) * 0.028;
+          }
+          dirty = false;
+
+          const TW = sceneW + 2;
+          const TH = sceneH + 2;
+          const [A, B] = targets;
+
+          // 1) scéna do A (1 texel průhledného okraje kolem)
+          gl.bindFramebuffer(gl.FRAMEBUFFER, A.fbo);
+          gl.viewport(0, 0, TW, TH);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.viewport(1, 1, sceneW, sceneH);
+          gl.useProgram(sceneP.prog);
+          gl.uniform1f(sceneP.u.u_time, rm ? 0 : (now - startTime) * 0.001);
+          gl.uniform2f(sceneP.u.u_resolution, sceneW, sceneH);
+          gl.uniform2f(sceneP.u.u_origin, 1, 1);
+          gl.uniform1f(sceneP.u.u_heroMix, heroMixCurrent);
+          gl.uniform2f(sceneP.u.u_offset, currentPose.x, currentPose.y);
+          gl.uniform1f(sceneP.u.u_scale, currentPose.scale);
+          drawFullscreen();
+
+          // 2) horizontální blur A -> B, 3) vertikální blur B -> A
+          // σ v CSS px -> σ v texelech scény (po ose x a y zvlášť)
+          const sigmaX = blurNow * (sceneW / cssW);
+          const sigmaY = blurNow * (sceneH / cssH);
+          gl.useProgram(blurP.prog);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.uniform1i(blurP.u.u_tex, 0);
+          gl.viewport(0, 0, TW, TH);
+
+          gl.bindFramebuffer(gl.FRAMEBUFFER, B.fbo);
+          gl.bindTexture(gl.TEXTURE_2D, A.tex);
+          gl.uniform2f(blurP.u.u_step, 1 / TW, 0);
+          gl.uniform1f(blurP.u.u_sigma, sigmaX);
+          drawFullscreen();
+
+          gl.bindFramebuffer(gl.FRAMEBUFFER, A.fbo);
+          gl.bindTexture(gl.TEXTURE_2D, B.tex);
+          gl.uniform2f(blurP.u.u_step, 0, 1 / TH);
+          gl.uniform1f(blurP.u.u_sigma, sigmaY);
+          drawFullscreen();
+
+          // 4) zoom + contrast + dither do canvasu
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, outW, outH);
+          gl.useProgram(finalP.prog);
+          gl.bindTexture(gl.TEXTURE_2D, A.tex);
+          gl.uniform1i(finalP.u.u_tex, 0);
+          gl.uniform4f(finalP.u.u_map, sceneW / TW, sceneH / TH, 1 / TW, 1 / TH);
+          gl.uniform1f(finalP.u.u_zoom, ZOOM);
+          gl.uniform1f(finalP.u.u_contrast, CONTRAST);
+          gl.uniform1f(finalP.u.u_ditherOn, 1);
+          drawFullscreen();
 
           requestAnimationFrame(render);
         }
+
+        requestAnimationFrame(render);
       }
     }
   }

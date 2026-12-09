@@ -1688,5 +1688,46 @@ document.addEventListener('DOMContentLoaded', () => {
       document.querySelectorAll('img[loading="lazy"]').forEach((img) => { img.loading = 'eager'; });
     });
 
+    // ?debug: diagnostický panel dole (rozměry viewportu, přetékající prvky, režim pozadí).
+    // Slouží k ladění na zařízeních, kde layout nejde reprodukovat. Bez ?debug se nespustí.
+    if (/[?&]debug(=|&|$)/.test(location.search)) {
+      const box = document.createElement('pre');
+      box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;margin:0;padding:8px;' +
+        'background:rgba(0,0,0,.85);color:#0f0;font:11px/1.35 monospace;white-space:pre-wrap;pointer-events:none';
+      document.body.appendChild(box);
+      const unitPx = (u) => {
+        const d = document.createElement('div');
+        d.style.cssText = 'position:absolute;visibility:hidden;width:1px;height:100' + u;
+        document.body.appendChild(d);
+        const h = d.offsetHeight;
+        d.remove();
+        return h;
+      };
+      const update = () => {
+        const de = document.documentElement;
+        const vv = window.visualViewport;
+        const wide = [];
+        document.querySelectorAll('body *').forEach((e) => {
+          const r = e.getBoundingClientRect();
+          if (r.width && (r.right > window.innerWidth + 1 || r.left < -1)) {
+            const cn = e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className;
+            wide.push(e.tagName.toLowerCase() + '.' + String(cn).slice(0, 28) + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
+          }
+        });
+        const cv = document.getElementById('dodecahedron-canvas');
+        const cr = cv ? cv.getBoundingClientRect() : { width: 0, height: 0, top: 0 };
+        box.textContent = [
+          'inner ' + window.innerWidth + 'x' + window.innerHeight + '  visual ' + (vv ? Math.round(vv.width) + 'x' + Math.round(vv.height) + ' @' + vv.scale.toFixed(2) : '-') + '  dpr ' + window.devicePixelRatio,
+          'scrollW ' + de.scrollWidth + ' / clientW ' + de.clientWidth + '  scrollX ' + Math.round(window.scrollX),
+          'svh ' + unitPx('svh') + '  dvh ' + unitPx('dvh') + '  lvh ' + unitPx('lvh'),
+          'canvas ' + Math.round(cr.width) + 'x' + Math.round(cr.height) + ' top ' + Math.round(cr.top) + ' ' + (cv && cv.classList.contains('is-ready') ? 'ready' : 'not-ready'),
+          'bg: ' + (de.classList.contains('no-webgl') ? 'FALLBACK' : 'webgl') + '  lowPower ' + lowPower + '  html.' + de.className,
+          'overflow (' + wide.length + '): ' + wide.slice(0, 4).join(' | ')
+        ].join('\n');
+      };
+      update();
+      window.setInterval(update, 500);
+    }
+
     runStartQueue();
 });

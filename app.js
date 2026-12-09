@@ -214,7 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
       (entries) => {
         if (!isMobileFlow()) return;
         entries.forEach((entry) => {
-          if (entry.isIntersecting) applyActive(Number(entry.target.dataset.index || 0));
+          if (entry.isIntersecting) applyActive(Number(entry.target.dataset.index || 0), false);
         });
       },
       { rootMargin: '-45% 0px -45% 0px', threshold: 0 }

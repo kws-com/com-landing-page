@@ -134,23 +134,17 @@ html, body {
   position: fixed;
   inset: 0;
   width: 100%;
-  height: 100%;
+  height: height: 100lvh;
   z-index: 0;
   pointer-events: none;
-  /* Blur (48/32 px), contrast 1.1, zoom 1.12 a dither se počítají přímo v shaderu (app.js).
-     CSS filter by výsledek znovu zaokrouhlil do 8 bitů bez ditheringu a vznikl by banding. */
   opacity: 0;
   transition: opacity 0.6s ease;
 }
 
-/* canvas naběhne až po prvním nakresleném snímku (shader se startuje po vykreslení stránky) */
 #dodecahedron-canvas.is-ready {
   opacity: 1;
 }
 
-/* Záloha bez WebGL: screenshot hero stavu (public/bg-fallback.webp), roztažený
-   a rozmazaný, přes něj noise textura (public/noise.webp). Jen v hero, v ostatních sekcích je
-   pozadí stejně skoro černé jako u shaderu. */
 html.no-webgl {
   --fallback-blur: 48px;          /* stejný blur jako shader v hero */
   --fallback-noise-opacity: 1;    /* síla noise textury */
@@ -164,7 +158,8 @@ html.no-webgl body::after {
   z-index: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opaci
+  ty 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html.no-webgl body::before {
@@ -178,6 +173,7 @@ html.no-webgl body::before {
 
 html.no-webgl body::after {
   inset: 0;
+  height: 100lvh;
   background-image: url('public/noise.webp');
   background-repeat: repeat;
   background-size: var(--fallback-noise-size);
@@ -203,6 +199,7 @@ html.no-webgl body.is-hero::after {
 .backdrop-noise-tint {
     position: fixed;
     inset: 0;
+    height: 100lvh;
     z-index: 1;
     pointer-events: none;
     background-color: rgba(0, 0, 0, 0.3);
@@ -214,6 +211,7 @@ html.no-webgl body.is-hero::after {
 .opona-bottom-gradient {
   position: fixed;
   inset: 0;
+  height: 100lvh;
   z-index: 1;
   pointer-events: none;
   opacity: 0;
